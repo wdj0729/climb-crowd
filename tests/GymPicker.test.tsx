@@ -15,6 +15,12 @@ describe('GymPicker', () => {
     expect(onToggle).toHaveBeenCalledWith('peakers-jongno');
   });
 
+  it('says so when nothing is found', () => {
+    render(<GymPicker favorites={[]} onToggle={() => {}} />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '없는암장이름' } });
+    expect(screen.getByRole('status')).toHaveTextContent('찾는 암장이 없어요');
+  });
+
   it('marks favourites', () => {
     render(<GymPicker favorites={['peakers-jongno']} onToggle={() => {}} />);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '피커스 종로' } });

@@ -4,10 +4,12 @@ import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DayDetail } from '@/components/DayDetail';
 import { DayTabs, weekdayName } from '@/components/DayTabs';
+import { FavoritesWeek, type GymWeek } from '@/components/FavoritesWeek';
 import { GymPicker } from '@/components/GymPicker';
 import type { GymPoint } from '@/components/GymMap';
 import { SettingsPanel } from '@/components/SettingsPanel';
-import { dayBuckets, headcount, type DayBucket } from '@/lib/crowd';
+import { WeekBars } from '@/components/WeekBars';
+import { dayBuckets, headcount, isRental, isStillFilling, type DayBucket } from '@/lib/crowd';
 import { GYMS } from '@/lib/gyms/seed';
 import { kstDateKey, kstMinutesOfDay } from '@/lib/time';
 import type { WeekResponse } from '@/lib/types';
@@ -30,7 +32,13 @@ function totalLabel(total: number, bucket: DayBucket | undefined): string {
   const untimed = bucket?.untimed.length ? `시간 미정 ${headcount(bucket.untimed)}명` : '';
   if (total > 0 || bucket?.inWindow.length) return untimed ? `${total}명 + ${untimed}` : `${total}명`;
   if (untimed) return untimed;
-  return bucket?.outOfWindow.length ? '이 시간대 정모 없음' : '등록된 정모 없음';
+  if (!bucket?.outOfWindow.length) return '등록된 정모 없음';
+  const early = headcount(bucket.outOfWindow);
+  return early > 0 ? `이른 시간에만 ${early}명` : '이 시간대 정모 없음';
+}
+
+function hasRental(b: DayBucket): boolean {
+  return [...b.inWindow, ...b.untimed, ...b.outOfWindow].some(isRental);
 }
 
 function usualLabel(date: string, usual: number, total: number): string {
@@ -47,7 +55,7 @@ function scrapedLabel(iso: string | null): string {
   return `마지막 수집: ${mo}/${day} ${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 }
 
-type View = 'home' | 'gyms' | 'settings';
+type View = 'home' | 'week' | 'gyms' | 'settings';
 
 const pill = 'rounded-full border border-black/15 px-3 py-1 dark:border-white/20';
 
@@ -136,16 +144,42 @@ export default function Home() {
         const b = bs.find((x) => x.date === date);
         return {
           id, name: g.name, lat: g.lat, lon: g.lon, total: b?.total ?? 0, untimed: headcount(b?.untimed ?? []),
-          favorite: settings.favorites.includes(id),
+          early: headcount(b?.outOfWindow ?? []), rental: b ? hasRental(b) : false, favorite: settings.favorites.includes(id),
         };
-      }).filter((p) => p.favorite || p.total > 0 || p.untimed > 0),
-    [buckets, date, settings.favorites],
+        // The gym being looked at stays, so it can be followed from day to day.
+      }).filter((p) => p.favorite || p.total > 0 || p.untimed > 0 || p.early > 0 || p.id === selectedGym),
+    [buckets, date, settings.favorites, selectedGym],
   );
 
   const selectedPoint = points.find((p) => p.id === selectedGym) ?? null;
   const selectedBucket = selectedGym ? buckets.get(selectedGym)?.find((b) => b.date === date) : undefined;
 
   const usual = selectedGym && date ? usualCrowd(week?.usual, selectedGym, date, settings) : null;
+  const usualWeek = (gymId: string) => (week?.days ?? []).map((d) => usualCrowd(week?.usual, gymId, d, settings));
+
+  if (view === 'week') {
+    const gyms: GymWeek[] = settings.favorites
+      .filter((id) => buckets.has(id))
+      .map((id) => ({ id, name: gymById.get(id)!.name, buckets: buckets.get(id)!, usual: usualWeek(id) }));
+    return (
+      <SubScreen title="내 암장 한 주" onBack={back}>
+        {week || !settings.favorites.length ? (
+          <FavoritesWeek
+            gyms={gyms}
+            busyThreshold={settings.busyThreshold}
+            onPickGyms={() => open('gyms')}
+            onSelect={(gymId, d) => {
+              setSelectedGym(gymId);
+              setDay(d);
+              back();
+            }}
+          />
+        ) : (
+          <p className="text-sm opacity-60">{error ? '데이터를 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : '불러오는 중…'}</p>
+        )}
+      </SubScreen>
+    );
+  }
 
   if (view === 'gyms') {
     return (
@@ -167,23 +201,26 @@ export default function Home() {
 
   return (
     <main className="mx-auto flex h-dvh max-w-md flex-col gap-3 px-4 pb-4 pt-6">
-      <header className="flex items-start justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold">이번 주 암장 혼잡도</h1>
-          <p className="text-xs opacity-60">소모임·당근 크루 정모 예보예요. 개인 이용객은 빠져 있어요.</p>
-          <p className="text-xs opacity-60">평일 {settings.weekdayStart} · 주말·공휴일 {settings.weekendStart} 이후 정모 인원</p>
-          <p className={`text-xs ${error ? 'text-[#e4572e]' : 'opacity-60'}`}>
-            {error ? '데이터를 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : week ? scrapedLabel(week.lastScrapeAt) : '불러오는 중…'}
-          </p>
+      <header>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h1 className="text-xl font-bold">암장 혼잡도</h1>
+          <nav className="flex shrink-0 gap-1 text-sm">
+            <button type="button" onClick={() => open('week')} className={pill}>
+              내 암장 한 주
+            </button>
+            <button type="button" onClick={() => open('gyms')} className={pill}>
+              암장
+            </button>
+            <button type="button" onClick={() => open('settings')} className={pill}>
+              설정
+            </button>
+          </nav>
         </div>
-        <nav className="flex shrink-0 gap-1 text-sm">
-          <button type="button" onClick={() => open('gyms')} className={pill}>
-            암장
-          </button>
-          <button type="button" onClick={() => open('settings')} className={pill}>
-            설정
-          </button>
-        </nav>
+        <p className="text-xs opacity-60">소모임·당근 크루 정모 예보예요. 개인 이용객은 빠져 있어요.</p>
+        <p className="text-xs opacity-60">평일 {settings.weekdayStart} · 주말·공휴일 {settings.weekendStart} 이후 정모 인원</p>
+        <p className={`text-xs ${error ? 'text-[#e4572e]' : 'opacity-60'}`}>
+          {error ? '데이터를 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : week ? scrapedLabel(week.lastScrapeAt) : '불러오는 중…'}
+        </p>
       </header>
 
       {week && date && <DayTabs days={week.days} selected={date} onSelect={setDay} />}
@@ -191,20 +228,29 @@ export default function Home() {
       <div className="relative min-h-0 flex-1">
         <GymMap points={points} busyThreshold={settings.busyThreshold} selectedId={selectedGym} onSelect={setSelectedGym} />
 
-        <p className="pointer-events-none absolute left-2 top-2 z-[1000] flex gap-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-[#171717] shadow">
-          <span>
-            <span className="mr-1 inline-block size-2.5 rounded-full bg-[#e4572e]" />
-            {settings.busyThreshold}명+
-          </span>
-          <span>
-            <span className="mr-1 inline-block size-2.5 rounded-full bg-[#f8a03a]" />
-            정모
-          </span>
-          <span>
-            <span className="mr-1 inline-block size-2.5 rounded-full border-2 border-[#171717]" />
-            즐겨찾기
-          </span>
-        </p>
+        <div className="pointer-events-none absolute left-2 right-2 top-2 z-[1000] flex flex-col items-start gap-1 text-[11px] text-[#171717]">
+          <p className="flex gap-2 rounded-full bg-white/90 px-2.5 py-1 shadow">
+            <span>
+              <span className="mr-1 inline-block size-2.5 rounded-full bg-[#e4572e]" />
+              {settings.busyThreshold}명+
+            </span>
+            <span>
+              <span className="mr-1 inline-block size-2.5 rounded-full bg-[#f8a03a]" />
+              정모
+            </span>
+            <span>
+              <span className="mr-1 inline-block size-2.5 rounded-full border-2 border-[#9ca3af] bg-white" />
+              이른 시간만
+            </span>
+            <span>
+              <span className="mr-1 inline-block size-2.5 rounded-full border-2 border-[#171717]" />
+              즐겨찾기
+            </span>
+          </p>
+          {week && date && isStillFilling(week.days.indexOf(date)) && (
+            <p className="rounded-full bg-white/90 px-2.5 py-1 shadow">아직 신청이 모이는 중이라 실제보다 적게 보일 수 있어요</p>
+          )}
+        </div>
 
         {selectedPoint && (
           <section className="absolute inset-x-2 bottom-2 z-[1000] max-h-[60%] overflow-y-auto rounded-2xl border border-black/10 bg-[var(--background)] p-4 shadow-lg dark:border-white/15">
@@ -229,6 +275,18 @@ export default function Home() {
               </div>
             </header>
             {usual != null && date && <p className="mt-1 text-xs opacity-70">{usualLabel(date, usual, selectedPoint.total)}</p>}
+            {selectedBucket && hasRental(selectedBucket) && (
+              <p className="mt-1 text-xs font-medium">대관 일정이 있어요. 이용할 수 있는지 암장에 확인해 보세요.</p>
+            )}
+            <div className="mt-2">
+              <WeekBars
+                buckets={buckets.get(selectedPoint.id)!}
+                usual={usualWeek(selectedPoint.id)}
+                busyThreshold={settings.busyThreshold}
+                selected={date}
+                onSelect={setDay}
+              />
+            </div>
             {selectedBucket && <DayDetail bucket={selectedBucket} />}
           </section>
         )}

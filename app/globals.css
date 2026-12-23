@@ -43,3 +43,33 @@ body {
 .gym-pin[data-level='none'] { background: #9ca3af; opacity: 0.85; }
 .gym-pin[data-favorite='true'] { border-color: #171717; }
 .gym-pin[data-selected='true'] { outline: 3px solid #2563eb; outline-offset: 1px; transform: scale(1.15); }
+/* Only meetups before the user's time window: there, but not what was asked for. */
+.gym-pin[data-level='early'] { height: 26px; width: 26px; margin: 4px; background: #fff; border-color: #9ca3af; color: #4b5563; font-size: 11px; }
+.gym-pin[data-level='early'][data-favorite='true'] { border-color: #171717; }
+/* Map tiles are light in both themes, so these stay dark on white. */
+.gym-label {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  color: #171717;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  pointer-events: none;
+}
+.gym-badge {
+  position: absolute;
+  right: -10px;
+  top: -6px;
+  border-radius: 9999px;
+  background: #171717;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+  color: #fff;
+  pointer-events: none;
+}
