@@ -150,6 +150,48 @@ describe('runScrape: discovery and failures', () => {
   });
 });
 
+describe('runScrape: searches that come back empty', () => {
+  // Daangn answers 200 with "검색 결과가 없어요" when it stops serving searches, just like a real empty result.
+  const known = 'https://www.daangn.com/kr/group/knownidlegrp/';
+  const idleGroup = async (db: Db) => upsertGroup(db, { source: 'daangn', externalId: 'knownidlegrp', name: 'idle', url: known });
+  const scrape = async (db: Db, daangn: Fetcher, log = quiet as (m: string) => void) =>
+    (await runScrape({ db, somoim: fakes().somoim.fetcher, daangn, now: NOW, log, daangnSitemapGroups: async () => [] }))
+      .find((s) => s.source === 'daangn')!;
+  const everySearch = (page: string | Error) => Object.fromEntries(regions.map((r) => [daangnSearchUrl(r), page]));
+
+  it('visits every known group, even one without upcoming meetups', async () => {
+    const db = await testDb();
+    await idleGroup(db);
+    const d = fakeFetcher({ [known]: fixture('daangn-group-climbing.html') });
+    const s = await scrape(db, d.fetcher);
+    expect(d.calls).toContain(known);
+    expect(s).toMatchObject({ searchesEmpty: regions.length, searchesFailed: 0, groupsFound: 1, meetups: 5 });
+  });
+
+  it('visits every known group when a search fails', async () => {
+    const db = await testDb();
+    await idleGroup(db);
+    const d = fakeFetcher({ ...everySearch(daangnSearch), [daangnSearchUrl(regions[0])]: new Error('timeout'), [DAANGN_GROUP]: fixture('daangn-group-climbing.html'), [known]: fixture('daangn-group-climbing.html') });
+    await scrape(db, d.fetcher);
+    expect(d.calls).toContain(known);
+  });
+
+  it('leaves idle known groups alone while every search works', async () => {
+    const db = await testDb();
+    await idleGroup(db);
+    const d = fakeFetcher({ ...everySearch(daangnSearch), [DAANGN_GROUP]: fixture('daangn-group-climbing.html') });
+    const s = await scrape(db, d.fetcher);
+    expect(d.calls).not.toContain(known);
+    expect(s.searchesEmpty).toBe(0);
+  });
+
+  it('raises a GitHub Actions warning when most searches gave nothing', async () => {
+    const lines: string[] = [];
+    await scrape(await testDb(), fakeFetcher({}).fetcher, (m) => lines.push(m));
+    expect(lines.filter((l) => l.startsWith('::warning::') && l.includes('daangn'))).toHaveLength(1);
+  });
+});
+
 describe('runScrape: cancellations', () => {
   const inDays = (n: number) => new Date(NOW.getTime() + n * 24 * 60 * 60 * 1000);
   const run = async (db: Db, somoim: Fetcher) =>
@@ -197,7 +239,7 @@ describe('runScrape: cancellations', () => {
 });
 
 describe('runOk', () => {
-  const base = { groupsFound: 10, groupsOk: 10, groupsFailed: 0, meetups: 5, matched: 2, removed: 0, truncatedGroups: 0, removalsBlocked: false, searches: 4, searchesFailed: 0 };
+  const base = { groupsFound: 10, groupsOk: 10, groupsFailed: 0, meetups: 5, matched: 2, removed: 0, truncatedGroups: 0, removalsBlocked: false, searches: 4, searchesFailed: 0, searchesEmpty: 0 };
 
   it('is ok when every source mostly worked', () => {
     expect(runOk([{ ...base, source: 'somoim' }, { ...base, source: 'daangn' }])).toBe(true);
@@ -218,5 +260,17 @@ describe('runOk', () => {
 
   it('fails when a source found no groups', () => {
     expect(runOk([{ ...base, source: 'somoim', groupsFound: 0, groupsOk: 0 }, { ...base, source: 'daangn' }])).toBe(false);
+  });
+
+  it('fails when a source found less than half its usual groups', () => {
+    const stats = [{ ...base, source: 'somoim' as const }, { ...base, source: 'daangn' as const, groupsFound: 29, groupsOk: 29 }];
+    expect(runOk(stats, { daangn: 250 })).toBe(false);
+    expect(runOk(stats, { daangn: 50 })).toBe(true);
+  });
+
+  it('does not judge the group count while the usual one is unknown or tiny', () => {
+    const stats = [{ ...base, source: 'somoim' as const, groupsFound: 2, groupsOk: 2 }];
+    expect(runOk(stats, {})).toBe(true);
+    expect(runOk(stats, { somoim: 6 })).toBe(true);
   });
 });

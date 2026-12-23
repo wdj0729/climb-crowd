@@ -2,8 +2,8 @@ import { migrate, neonDb, type Db } from '@/lib/db';
 import { matchGym } from '@/lib/gyms/match';
 import { BRANDS, GYMS } from '@/lib/gyms/seed';
 import {
-  countFutureMeetups, deleteMeetups, findVanished, getExtraAliases, lastRunStarts, listGroupsWithFutureMeetups, recordRun,
-  rematchUnmatched, upsertGroup, upsertMeetups,
+  countFutureMeetups, deleteMeetups, findVanished, getExtraAliases, lastRunStarts, listGroupsWithFutureMeetups, listKnownGroups,
+  recordRun, rematchUnmatched, upsertGroup, upsertMeetups, usualGroupCounts,
 } from '@/lib/store';
 import type { RawGroup, RawMeetup, Source } from '@/lib/types';
 import { daangnSearchUrl, groupIdFromUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from './daangn/parse';
@@ -16,6 +16,8 @@ export interface ScrapeStats {
   source: Source;
   searches: number;
   searchesFailed: number;
+  /** Searches that loaded but listed no group at all. */
+  searchesEmpty: number;
   groupsFound: number;
   groupsOk: number;
   groupsFailed: number;
@@ -44,6 +46,11 @@ const DAANGN_EMBEDDED_MEETUPS = 5;
 const MAX_REMOVED_SHARE = 0.5;
 const MIN_MEETUPS_TO_JUDGE = 10;
 
+// Groups come and go one by one; losing half of them at once means they are no longer being found.
+const MIN_GROUPS_SHARE = 0.5;
+const MIN_GROUPS_TO_JUDGE = 10;
+const USUAL_GROUPS_DAYS = 14;
+
 interface SourcePlan {
   source: Source;
   fetcher: Fetcher;
@@ -60,7 +67,7 @@ interface SourcePlan {
 async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, string>): Promise<ScrapeStats> {
   const { db, now, log } = deps;
   const stats: ScrapeStats = {
-    source: plan.source, searches: plan.searches.length, searchesFailed: 0,
+    source: plan.source, searches: plan.searches.length, searchesFailed: 0, searchesEmpty: 0,
     groupsFound: 0, groupsOk: 0, groupsFailed: 0, meetups: 0, matched: 0, removed: 0, truncatedGroups: 0,
     removalsBlocked: false,
   };
@@ -72,7 +79,9 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
   };
   for (const s of plan.searches) {
     try {
-      for (const u of s.groups(await plan.fetcher.get(s.url))) add(u);
+      const urls = s.groups(await plan.fetcher.get(s.url));
+      if (!urls.length) stats.searchesEmpty++;
+      urls.forEach(add);
     } catch (err) {
       stats.searchesFailed++;
       log(`[${plan.source}] search failed ${s.url}: ${(err as Error).message}`);
@@ -83,8 +92,14 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
   } catch (err) {
     log(`[${plan.source}] extra group list failed: ${(err as Error).message}`);
   }
+  // Every search normally lists groups, but Daangn sometimes answers all of them with "no results" for days
+  // while its group pages keep working. Then the groups found on earlier runs are visited instead.
+  const searchesMissed = stats.searchesFailed + stats.searchesEmpty;
+  if (searchesMissed > 0) log(`[${plan.source}] ${searchesMissed} of ${stats.searches} searches listed no groups; visiting every known group`);
+  if (searchesMissed > stats.searches / 2) log(`::warning::${plan.source} search is not listing groups, so new groups are not being found`);
   // Groups that dropped out of search results still need a visit so their cancellations are seen.
-  for (const g of await listGroupsWithFutureMeetups(db, plan.source, now)) if (!groups.has(g.externalId)) groups.set(g.externalId, g.url);
+  const known = searchesMissed > 0 ? await listKnownGroups(db, plan.source) : await listGroupsWithFutureMeetups(db, plan.source, now);
+  for (const g of known) if (!groups.has(g.externalId)) groups.set(g.externalId, g.url);
   stats.groupsFound = groups.size;
   log(`[${plan.source}] ${groups.size} groups`);
 
@@ -136,12 +151,16 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
 
 /**
  * A run counts as successful only if every source found groups and meetups, most searches and group pages
- * loaded, and the stored meetups didn't vanish en masse.
+ * loaded, the stored meetups didn't vanish en masse, and the number of groups didn't collapse.
  */
-export function runOk(stats: ScrapeStats[]): boolean {
+export function runOk(stats: ScrapeStats[], usualGroups: Partial<Record<Source, number>> = {}): boolean {
+  const collapsed = (s: ScrapeStats) => {
+    const usual = usualGroups[s.source] ?? 0;
+    return usual >= MIN_GROUPS_TO_JUDGE && s.groupsFound < usual * MIN_GROUPS_SHARE;
+  };
   return stats.every(
     (s) =>
-      s.groupsFound > 0 && s.meetups > 0 && !s.removalsBlocked &&
+      !collapsed(s) && s.groupsFound > 0 && s.meetups > 0 && !s.removalsBlocked &&
       s.groupsFailed / s.groupsFound < 0.5 && (s.searches === 0 || s.searchesFailed / s.searches < 0.5),
   );
 }
@@ -215,7 +234,9 @@ async function main() {
       log: (m) => console.log(m),
       daangnSitemapGroups,
     });
-    ok = runOk(stats);
+    const usualGroups = await usualGroupCounts(db, new Date(startedAt.getTime() - USUAL_GROUPS_DAYS * 24 * 60 * 60 * 1000));
+    console.log(`usual groups per run: ${JSON.stringify(usualGroups)}`);
+    ok = runOk(stats, usualGroups);
   } finally {
     const finishedAt = new Date();
     await recordRun(db, { startedAt, finishedAt, ok, stats });
