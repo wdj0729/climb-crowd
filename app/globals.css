@@ -3,17 +3,25 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Coloured words; darker on white and lighter on black so they stay readable. */
+  --accent: #c8401a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  /* Crowd levels. White text on busy and quiet, dark text on normal: at least 4.5:1 each. */
+  --color-busy: #c8401a;
+  --color-normal: #f8a03a;
+  --color-quiet: #2c7d63;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --accent: #f0704a;
   }
 }
 
@@ -38,12 +46,12 @@ body {
   color: #fff;
   cursor: pointer;
 }
-.gym-pin[data-level='busy'] { background: #e4572e; }
-.gym-pin[data-level='normal'] { background: #f8a03a; }
-.gym-pin[data-level='quiet'] { background: #3a9d7e; }
+.gym-pin[data-level='busy'] { background: var(--color-busy); }
+.gym-pin[data-level='normal'] { background: var(--color-normal); color: #171717; }
+.gym-pin[data-level='quiet'] { background: var(--color-quiet); }
 /* The faded bar's colour on white, but opaque so the map doesn't show through. */
 .gym-pin[data-level='filling'] { background: #fbcf9c; color: #171717; }
-.gym-pin[data-level='none'] { background: #9ca3af; opacity: 0.85; }
+.gym-pin[data-level='none'] { background: #6b7280; }
 .gym-pin[data-favorite='true'] { border-color: #171717; }
 .gym-pin[data-selected='true'] { outline: 3px solid #2563eb; outline-offset: 1px; transform: scale(1.15); }
 /* Map tiles are light in both themes, so these stay dark on white. */

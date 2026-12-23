@@ -9,12 +9,12 @@ function hhmm(iso: string): string {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
-function Row({ m, dim }: { m: WeekMeetup; dim: boolean }) {
+function Row({ m, dim, over = false }: { m: WeekMeetup; dim: boolean; over?: boolean }) {
   const headcount = m.capacity == null ? `${m.participants}명` : `${m.participants}/${m.capacity}명`;
   return (
     <li data-dim={dim} className={dim ? 'opacity-45' : ''}>
       <a href={m.url} target="_blank" rel="noreferrer" className="block rounded-lg px-2 py-1.5 hover:bg-black/5 dark:hover:bg-white/10">
-        <span className="block text-sm font-medium">{`${isUntimed(m) ? '시간 미정' : hhmm(m.startsAt)} · ${m.groupName || m.title} · ${headcount} · ${SOURCE_LABEL[m.source]}`}</span>
+        <span className="block text-sm font-medium">{`${over ? '끝남 · ' : ''}${isUntimed(m) ? '시간 미정' : hhmm(m.startsAt)} · ${m.groupName || m.title} · ${headcount} · ${SOURCE_LABEL[m.source]}`}</span>
         <span className="block truncate text-xs opacity-60">{m.title}</span>
       </a>
     </li>
@@ -39,7 +39,7 @@ function Overlap({ meetups }: { meetups: WeekMeetup[] }) {
 
 export function DayDetail({ bucket }: { bucket: DayBucket }) {
   // The panel above already says there are no meetups.
-  if (!bucket.inWindow.length && !bucket.outOfWindow.length && !bucket.untimed.length) return null;
+  if (!bucket.inWindow.length && !bucket.outOfWindow.length && !bucket.untimed.length && !bucket.over.length) return null;
   return (
     <>
       <Overlap meetups={bucket.inWindow} />
@@ -47,6 +47,7 @@ export function DayDetail({ bucket }: { bucket: DayBucket }) {
         {bucket.inWindow.map((m) => <Row key={m.id} m={m} dim={false} />)}
         {bucket.untimed.map((m) => <Row key={m.id} m={m} dim={false} />)}
         {bucket.outOfWindow.map((m) => <Row key={m.id} m={m} dim />)}
+        {bucket.over.map((m) => <Row key={m.id} m={m} dim over />)}
       </ul>
     </>
   );

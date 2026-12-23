@@ -1,14 +1,14 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DayDetail } from '@/components/DayDetail';
 import { DayTabs, weekdayName } from '@/components/DayTabs';
 import type { GymPoint } from '@/components/GymMap';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { ShareButton } from '@/components/ShareButton';
 import { WeekBars } from '@/components/WeekBars';
-import { crowdLevel, dayBuckets, headcount, isRental, isStillFilling, LEVEL_NAMES, type DayBucket } from '@/lib/crowd';
+import { crowdLevel, dayBuckets, headcount, inWindow, isRental, isStillFilling, LEVEL_NAMES, type DayBucket } from '@/lib/crowd';
 import { GYMS } from '@/lib/gyms/seed';
 import { gymPath, readGymLink } from '@/lib/link';
 import { kstDateKey, kstMinutesOfDay } from '@/lib/time';
@@ -25,6 +25,10 @@ const GymMap = dynamic(() => import('@/components/GymMap'), {
 /** Coming back to the app after this long reloads the week, so yesterday isn't still called 오늘. */
 const REFRESH_MS = 10 * 60 * 1000;
 
+/** How often to check for meetups that are over; anything shorter would redraw the map for nothing. */
+const CLOCK_MS = 10 * 60 * 1000;
+const clock = () => Math.floor(Date.now() / CLOCK_MS) * CLOCK_MS;
+
 const gymById = new Map(GYMS.map((g) => [g.id, g]));
 
 /** Never a bare "0명" for a day without crews: that would read as an empty gym. */
@@ -32,13 +36,13 @@ function totalLabel(total: number, bucket: DayBucket | undefined): string {
   const untimed = bucket?.untimed.length ? `시간 미정 ${headcount(bucket.untimed)}명` : '';
   if (total > 0 || bucket?.inWindow.length) return untimed ? `${total}명 + ${untimed}` : `${total}명`;
   if (untimed) return untimed;
-  if (!bucket?.outOfWindow.length) return '등록된 정모 없음';
+  if (!bucket?.outOfWindow.length) return bucket?.over.length ? '오늘 정모 끝남' : '등록된 정모 없음';
   const early = headcount(bucket.outOfWindow);
   return early > 0 ? `이른 시간에만 ${early}명` : '이 시간대 정모 없음';
 }
 
 function hasRental(b: DayBucket): boolean {
-  return [...b.inWindow, ...b.untimed, ...b.outOfWindow].some(isRental);
+  return [...b.inWindow, ...b.untimed, ...b.outOfWindow, ...b.over].some(isRental);
 }
 
 function usualLabel(date: string, usual: number, total: number): string {
@@ -57,7 +61,21 @@ function scrapedLabel(iso: string | null): string {
 
 type View = 'map' | 'settings';
 
-const pill = 'rounded-full border border-black/15 px-3 py-1 dark:border-white/20';
+/** What our history entries hold, next to Next.js's own fields. */
+interface HistoryState {
+  view?: View;
+  /** The gym whose panel is open. */
+  gym?: string;
+}
+
+const historyState = () => history.state as HistoryState | null;
+
+// Next.js reloads the page on going back when its own fields are missing, so they are carried along.
+const nextState = (change: HistoryState) => ({ ...history.state, ...change });
+
+// The invisible ::after makes the small pill as tall as a fingertip.
+const pill = "relative rounded-full border border-black/15 px-3 py-1 after:absolute after:-inset-y-2 after:inset-x-0 after:content-[''] dark:border-white/20";
+const iconButton = 'flex size-11 items-center justify-center';
 
 function SubScreen(props: { title: string; onBack(): void; children: React.ReactNode }) {
   return (
@@ -81,36 +99,48 @@ export default function Home() {
   const [selectedGym, setSelectedGym] = useState<string | null>(null);
   const [view, setView] = useState<View>('map');
 
+  const [now, setNow] = useState<number>();
+
   const loadedAt = useRef(0);
 
+  const load = useCallback(() => {
+    loadedAt.current = Date.now();
+    fetch('/api/week')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((w: WeekResponse) => {
+        setNow(clock());
+        setWeek(w);
+        setError(false);
+      })
+      .catch(() => {
+        loadedAt.current = 0; // try again the next time the app is opened
+        setError(true);
+      });
+  }, []);
+
   useEffect(() => {
-    const load = () => {
-      loadedAt.current = Date.now();
-      fetch('/api/week')
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-        .then((w: WeekResponse) => {
-          setWeek(w);
-          setError(false);
-        })
-        .catch(() => {
-          loadedAt.current = 0; // try again the next time the app is opened
-          setError(true);
-        });
-    };
     load();
+    const ticking = setInterval(() => setNow(clock()), 60 * 1000);
     // An installed app is resumed rather than reloaded, sometimes days later.
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > REFRESH_MS) load();
+      if (document.visibilityState !== 'visible') return;
+      setNow(clock());
+      if (Date.now() - loadedAt.current > REFRESH_MS) load();
     };
     document.addEventListener('visibilitychange', onVisible);
     // The phone's back gesture/button pops our history entry; show whatever screen it belongs to.
-    const onPop = (e: PopStateEvent) => setView((e.state as { view?: View } | null)?.view ?? 'map');
+    const onPop = (e: PopStateEvent) => {
+      const state = e.state as HistoryState | null;
+      setView(state?.view ?? 'map');
+      setSelectedGym(state?.gym ?? null);
+    };
     window.addEventListener('popstate', onPop);
     return () => {
+      clearInterval(ticking);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('popstate', onPop);
     };
-  }, []);
+  }, [load]);
 
   useEffect(() => {
     const link = readGymLink(location.search);
@@ -125,12 +155,24 @@ export default function Home() {
   }, []);
 
   function open(next: View) {
-    history.pushState({ view: next }, '');
+    history.pushState(nextState({ view: next, gym: selectedGym ?? undefined }), '');
     setView(next);
   }
 
+  /** The first gym gets a history entry of its own, so that going back closes its panel. */
+  function selectGym(id: string) {
+    if (historyState()?.gym) history.replaceState(nextState({ gym: id }), '');
+    else history.pushState(nextState({ gym: id }), '');
+    setSelectedGym(id);
+  }
+
+  function closeGym() {
+    if (historyState()?.gym) history.back();
+    else setSelectedGym(null); // opened from a shared link
+  }
+
   function back() {
-    if ((history.state as { view?: View } | null)?.view) history.back();
+    if (historyState()?.view) history.back();
     else setView('map');
   }
 
@@ -147,8 +189,8 @@ export default function Home() {
     if (!week) return new Map<string, DayBucket[]>();
     // The gym being looked at may have come from a shared link, with no meetups this week.
     const ids = new Set([...settings.favorites, ...week.meetups.map((m) => m.gymId), ...(selectedGym ? [selectedGym] : [])]);
-    return new Map([...ids].filter((id) => gymById.has(id)).map((id) => [id, dayBuckets(week.meetups, id, week.days, settings)]));
-  }, [week, settings, selectedGym]);
+    return new Map([...ids].filter((id) => gymById.has(id)).map((id) => [id, dayBuckets(week.meetups, id, week.days, settings, now)]));
+  }, [week, settings, selectedGym, now]);
 
   const points = useMemo<GymPoint[]>(
     () =>
@@ -168,6 +210,11 @@ export default function Home() {
 
   const selectedPoint = points.find((p) => p.id === selectedGym) ?? null;
   const selectedBucket = selectedGym ? buckets.get(selectedGym)?.find((b) => b.date === date) : undefined;
+
+  const today = date && date === week?.days[0] ? [...buckets.values()].map((bs) => bs[0]) : [];
+  // Meetups before the time window were never counted, so nothing changes when they end.
+  const someOver = today.some((b) => b.over.some((m) => inWindow(new Date(m.startsAt), settings)));
+  const allOver = today.some((b) => b.over.length > 0) && today.every((b) => !b.inWindow.length && !b.outOfWindow.length && !b.untimed.length);
 
   const usual = selectedGym && date ? usualCrowd(week?.usual, selectedGym, date, settings) : null;
   const usualWeek = (gymId: string) => (week?.days ?? []).map((d) => usualCrowd(week?.usual, gymId, d, settings));
@@ -192,31 +239,43 @@ export default function Home() {
           </button>
         </div>
         <p className="text-xs opacity-60">소모임·당근 크루 정모 예보예요. 개인 이용객은 빠져 있어요.</p>
-        <p className="flex flex-wrap gap-x-2 text-xs">
+        <p className="flex flex-wrap items-center gap-x-2 text-xs">
           <span className="opacity-60">{`평일 ${settings.weekdayStart} · 주말·공휴일 ${settings.weekendStart} 이후`}</span>
-          <span className={error ? 'text-[#e4572e]' : 'opacity-60'}>
-            {error ? '데이터를 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : week ? scrapedLabel(week.lastScrapeAt) : '불러오는 중…'}
+          <span className={error ? 'text-accent' : 'opacity-60'}>
+            {error ? '데이터를 불러오지 못했어요.' : week ? scrapedLabel(week.lastScrapeAt) : '불러오는 중…'}
           </span>
+          {error && (
+            <button
+              type="button"
+              onClick={() => {
+                setError(false);
+                load();
+              }}
+              className={pill}
+            >
+              다시 시도
+            </button>
+          )}
         </p>
       </header>
 
       {week && date && <DayTabs days={week.days} selected={date} onSelect={setDay} />}
 
       <div className="relative min-h-0 flex-1">
-        <GymMap points={points} selectedId={selectedGym} onSelect={setSelectedGym} />
+        <GymMap points={points} selectedId={selectedGym} onSelect={selectGym} />
 
         <div className="pointer-events-none absolute left-2 right-2 top-2 z-[1000] flex flex-col items-start gap-1 text-[11px] text-[#171717]">
           <p className="flex gap-2 rounded-full bg-white/90 px-2.5 py-1 shadow">
             <span>
-              <span className="mr-1 inline-block size-2.5 rounded-full bg-[#e4572e]" />
+              <span className="mr-1 inline-block size-2.5 rounded-full bg-busy" />
               붐빔 {settings.busyThreshold}명+
             </span>
             <span>
-              <span className="mr-1 inline-block size-2.5 rounded-full bg-[#f8a03a]" />
+              <span className="mr-1 inline-block size-2.5 rounded-full bg-normal" />
               보통 {Math.ceil(settings.busyThreshold / 2)}명+
             </span>
             <span>
-              <span className="mr-1 inline-block size-2.5 rounded-full bg-[#3a9d7e]" />
+              <span className="mr-1 inline-block size-2.5 rounded-full bg-quiet" />
               여유
             </span>
             <span>
@@ -227,32 +286,33 @@ export default function Home() {
           {week && date && isStillFilling(week.days.indexOf(date)) && (
             <p className="rounded-full bg-white/90 px-2.5 py-1 shadow">아직 신청이 모이는 중이라 실제보다 적게 보일 수 있어요</p>
           )}
+          {(someOver || allOver) && <p className="rounded-full bg-white/90 px-2.5 py-1 shadow">{allOver ? '오늘 정모는 모두 끝났어요' : '끝난 정모는 빼고 보여줘요'}</p>}
         </div>
 
         {selectedPoint && (
           <section className="absolute inset-x-2 bottom-2 z-[1000] max-h-[60%] overflow-y-auto rounded-2xl border border-black/10 bg-[var(--background)] p-4 shadow-lg dark:border-white/15">
-            <header className="flex items-center justify-between gap-2">
-              <h2 className="font-semibold">{selectedPoint.name}</h2>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className={`text-sm tabular-nums ${selectedPoint.level === 'busy' ? 'font-bold text-[#e4572e]' : 'opacity-70'}`}>
-                  {selectedPoint.level !== 'none' && `${LEVEL_NAMES[selectedPoint.level]} · `}
-                  {totalLabel(selectedPoint.total, selectedBucket)}
-                </span>
+            <header className="-mb-1 -mr-3 -mt-2 flex items-center justify-between">
+              <h2 className="min-w-0 font-semibold">{selectedPoint.name}</h2>
+              <div className="flex shrink-0">
                 <button
                   type="button"
                   onClick={() => toggleFavorite(selectedPoint.id)}
                   aria-pressed={selectedPoint.favorite}
                   aria-label={`${selectedPoint.name} 즐겨찾기`}
-                  className="text-lg"
+                  className={`${iconButton} text-xl`}
                 >
                   {selectedPoint.favorite ? '★' : '☆'}
                 </button>
-                <button type="button" onClick={() => setSelectedGym(null)} aria-label="닫기" className="text-sm opacity-60 hover:opacity-100">
+                <button type="button" onClick={closeGym} aria-label="닫기" className={`${iconButton} opacity-60 hover:opacity-100`}>
                   ✕
                 </button>
               </div>
             </header>
-            {usual != null && date && <p className="mt-1 text-xs opacity-70">{usualLabel(date, usual, selectedPoint.total)}</p>}
+            <p className={`text-sm tabular-nums ${selectedPoint.level === 'busy' ? 'font-bold text-accent' : 'opacity-70'}`}>
+              {selectedPoint.level !== 'none' && `${LEVEL_NAMES[selectedPoint.level]} · `}
+              {totalLabel(selectedPoint.total, selectedBucket)}
+            </p>
+            {usual != null && date && <p className="text-xs opacity-70">{usualLabel(date, usual, selectedPoint.total)}</p>}
             {selectedBucket && hasRental(selectedBucket) && (
               <p className="mt-1 text-xs font-medium">대관 일정이 있어요. 이용할 수 있는지 암장에 확인해 보세요.</p>
             )}

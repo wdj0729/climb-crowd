@@ -23,11 +23,11 @@ export function DayTabs(props: { days: string[]; selected: string | null; onSele
             aria-selected={selected}
             onClick={() => props.onSelect(d)}
             className={`flex flex-1 flex-col items-center rounded-xl py-1.5 text-sm ${
-              selected ? 'bg-[#e4572e] font-semibold text-white' : 'border border-black/10 dark:border-white/15'
+              selected ? 'bg-busy font-semibold text-white' : 'border border-black/10 dark:border-white/15'
             }`}
           >
-            <span className={!selected && isDayOff(d) ? 'text-[#e4572e]' : ''}>{dayLabel(d, i)}</span>
-            <span className="text-[10px] tabular-nums opacity-70">{Number(d.slice(8))}</span>
+            <span className={!selected && isDayOff(d) ? 'text-accent' : ''}>{dayLabel(d, i)}</span>
+            <span className={`text-[10px] tabular-nums ${selected ? '' : 'opacity-70'}`}>{Number(d.slice(8))}</span>
           </button>
         );
       })}
