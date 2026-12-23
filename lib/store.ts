@@ -1,3 +1,4 @@
+import { isLesson } from './crowd';
 import type { Db } from './db';
 import { KEYWORD_MARK, matchGym, normalize } from './gyms/match';
 import { BRANDS, GYMS } from './gyms/seed';
@@ -91,6 +92,15 @@ export async function listGroupsWithFutureMeetups(db: Db, source: Source, now: D
   return rows.map((r) => ({ externalId: r.external_id, url: r.url }));
 }
 
+/** Every group ever read from a source, for when its searches stop listing them. */
+export async function listKnownGroups(db: Db, source: Source): Promise<{ externalId: string; url: string }[]> {
+  const rows = await db.query<{ external_id: string; url: string }>(
+    `select external_id, url from groups where source = $1 order by external_id`,
+    [source],
+  );
+  return rows.map((r) => ({ externalId: r.external_id, url: r.url }));
+}
+
 interface WeekRow {
   source: Source;
   external_id: string;
@@ -112,7 +122,7 @@ export async function listWeekMeetups(db: Db, from: Date, to: Date): Promise<Wee
      order by m.starts_at, m.source, m.external_id`,
     [from.toISOString(), to.toISOString()],
   );
-  return rows.map((r) => ({
+  return rows.filter((r) => !isLesson(r)).map((r) => ({
     id: `${r.source}:${r.external_id}`,
     source: r.source,
     gymId: r.gym_id,
@@ -126,12 +136,12 @@ export async function listWeekMeetups(db: Db, from: Date, to: Date): Promise<Wee
 }
 
 export async function listPastMeetups(db: Db, from: Date, to: Date): Promise<{ gymId: string; startsAt: Date; participants: number }[]> {
-  const rows = await db.query<{ gym_id: string; starts_at: unknown; participants: number }>(
-    `select gym_id, starts_at, participants from meetups
+  const rows = await db.query<{ gym_id: string; title: string; starts_at: unknown; participants: number }>(
+    `select gym_id, title, starts_at, participants from meetups
      where gym_id is not null and participants > 0 and starts_at >= $1 and starts_at < $2`,
     [from.toISOString(), to.toISOString()],
   );
-  return rows.map((r) => ({ gymId: r.gym_id, startsAt: toDate(r.starts_at), participants: Number(r.participants) }));
+  return rows.filter((r) => !isLesson(r)).map((r) => ({ gymId: r.gym_id, startsAt: toDate(r.starts_at), participants: Number(r.participants) }));
 }
 
 export async function getExtraAliases(db: Db): Promise<Record<string, string>> {
@@ -177,6 +187,28 @@ export async function recordRun(db: Db, r: { startedAt: Date; finishedAt: Date; 
   await db.query(`insert into scrape_runs (started_at, finished_at, ok, stats) values ($1, $2, $3, $4)`, [
     r.startedAt.toISOString(), r.finishedAt.toISOString(), r.ok, JSON.stringify(r.stats),
   ]);
+}
+
+const MIN_RUNS_TO_JUDGE = 3;
+
+/**
+ * Median number of groups each source found per run since `since`; a source with too few runs is left out.
+ * Failed runs count too, so a lasting change stops being an alarm once it fills half the period.
+ */
+export async function usualGroupCounts(db: Db, since: Date): Promise<Partial<Record<Source, number>>> {
+  const rows = await db.query<{ stats: unknown }>(`select stats from scrape_runs where started_at >= $1`, [since.toISOString()]);
+  const counts = new Map<Source, number[]>();
+  for (const { stats } of rows) {
+    if (!Array.isArray(stats)) continue;
+    for (const s of stats as { source: Source; groupsFound: number }[]) {
+      counts.set(s.source, [...(counts.get(s.source) ?? []), s.groupsFound]);
+    }
+  }
+  const usual: Partial<Record<Source, number>> = {};
+  for (const [source, found] of counts) {
+    if (found.length >= MIN_RUNS_TO_JUDGE) usual[source] = found.sort((a, b) => a - b)[Math.floor(found.length / 2)];
+  }
+  return usual;
 }
 
 export async function lastSuccessfulRunAt(db: Db): Promise<Date | null> {

@@ -40,6 +40,11 @@ export function isRental(m: Pick<WeekMeetup, 'title'>): boolean {
   return /대관(?!령)/.test(m.title);
 }
 
+/** A gym selling lessons through a group (초보클라이밍 강습모임), not a crew coming to climb. */
+export function isLesson(m: Pick<WeekMeetup, 'title'>): boolean {
+  return /강습\s*(모임|반|수업)|체험\s*수업/.test(m.title);
+}
+
 /** Crews post and fill meetups a few days ahead, so counts from the fourth day on are still growing. */
 export function isStillFilling(dayIndex: number): boolean {
   return dayIndex >= 3;

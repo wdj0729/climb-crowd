@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { migrate, type Db } from '@/lib/db';
 import {
   addAlias, firstSuccessfulRunAt, getExtraAliases, lastRunStarts, lastSuccessfulRunAt, listUnmatched, listWeekMeetups,
-  listGroupsWithFutureMeetups, recordRun, rematchUnmatched, syncGroupMeetups, upsertGroup, type StoredMeetup,
+  listGroupsWithFutureMeetups, listKnownGroups, listPastMeetups, recordRun, rematchUnmatched, syncGroupMeetups, upsertGroup, usualGroupCounts,
+  type StoredMeetup,
 } from '@/lib/store';
 import { testDb } from './helpers/pglite';
 
@@ -105,5 +106,50 @@ describe('store: partial lists and known groups', () => {
     await syncGroupMeetups(db, 'somoim', 'g1', [meetup()], NOW);
     await syncGroupMeetups(db, 'somoim', 'old', [meetup({ externalId: 'p', groupExternalId: 'old', startsAt: new Date('2026-10-01T00:00:00Z') })], NOW);
     expect(await listGroupsWithFutureMeetups(db, 'somoim', NOW)).toEqual([{ externalId: 'g1', url: 'https://www.somoim.co.kr/g1' }]);
+  });
+});
+
+describe('store: lessons', () => {
+  it('leaves gym lessons out of the week and the past weeks', async () => {
+    await syncGroupMeetups(db, 'somoim', 'g1', [
+      meetup({ externalId: 'crew' }),
+      meetup({ externalId: 'lesson', title: '키즈클라이밍 체험수업(5~7살)' }),
+    ], NOW);
+    expect((await listWeekMeetups(db, FROM, TO)).map((m) => m.id)).toEqual(['somoim:crew']);
+    expect(await listPastMeetups(db, FROM, TO)).toHaveLength(1);
+  });
+});
+
+describe('store: what a normal run looks like', () => {
+  const run = (day: number, daangn: number, ok = true) => {
+    const at = new Date(Date.UTC(2026, 9, day));
+    return recordRun(db, { startedAt: at, finishedAt: at, ok, stats: [{ source: 'somoim', groupsFound: 90 }, { source: 'daangn', groupsFound: daangn }] });
+  };
+
+  it('lists every known group of a source', async () => {
+    await upsertGroup(db, { source: 'daangn', externalId: 'd1', name: 'D', url: 'https://d/1' });
+    expect(await listKnownGroups(db, 'daangn')).toEqual([{ externalId: 'd1', url: 'https://d/1' }]);
+  });
+
+  it('takes the median group count per source, failed runs included', async () => {
+    await run(10, 250);
+    await run(11, 240);
+    await run(12, 29, false);
+    expect(await usualGroupCounts(db, new Date('2026-10-01T00:00:00Z'))).toEqual({ somoim: 90, daangn: 240 });
+  });
+
+  it('ignores older runs and runs that crashed before any stats', async () => {
+    await run(1, 10);
+    await run(10, 250);
+    await run(11, 250);
+    await run(12, 250);
+    await recordRun(db, { startedAt: NOW, finishedAt: NOW, ok: false, stats: [] });
+    expect((await usualGroupCounts(db, new Date('2026-10-05T00:00:00Z'))).daangn).toBe(250);
+  });
+
+  it('says nothing from fewer than three runs', async () => {
+    await run(10, 250);
+    await run(11, 250);
+    expect(await usualGroupCounts(db, new Date('2026-10-01T00:00:00Z'))).toEqual({});
   });
 });
