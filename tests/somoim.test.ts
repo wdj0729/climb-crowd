@@ -55,6 +55,16 @@ describe('somoim page sanity', () => {
     expect(() => parseSomoimGroup('<html><body><h1>점검 중</h1></body></html>', 'x')).toThrow(/정모 일정/);
   });
 
+  it('reports a deleted group as not found, though Somoim answers 200', () => {
+    expect(() => parseSomoimGroup(fixture('somoim-group-gone.html'), 'x')).toThrow(expect.objectContaining({ status: 404 }));
+  });
+
+  it('does not take a group for deleted because someone writes the same words', () => {
+    const page = fixture('somoim-group-empty.html').replace('</body>', '<div>모임을 찾을 수 없습니다.</div></body>');
+    expect(page).toContain('찾을 수 없습니다');
+    expect(parseSomoimGroup(page, 'x').meetups).toEqual([]);
+  });
+
   it('reads morning meetups, whose hour has no leading zero', () => {
     const id = '0306535c-36bc-11ee-88e0-0ac117cfe3691';
     const page = fixture('somoim-group-boardgame.html').replace(`${id}202610241500s1`, `${id}20261024900s1`);
