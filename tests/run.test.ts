@@ -3,7 +3,7 @@ import type { Db } from '@/lib/db';
 import { countFutureMeetups, listUnmatched, listWeekMeetups, syncGroupMeetups, upsertGroup } from '@/lib/store';
 import { daangnSearchUrl } from '@/scraper/daangn/parse';
 import regions from '@/scraper/daangn/regions.json';
-import type { Fetcher } from '@/scraper/http';
+import { BlockedError, type Fetcher } from '@/scraper/http';
 import { runOk, runScrape } from '@/scraper/run';
 import { SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from '@/scraper/somoim/parse';
 import { fixture } from './helpers/fixture';
@@ -168,6 +168,21 @@ describe('runScrape: searches that come back empty', () => {
     expect(s).toMatchObject({ searchesEmpty: regions.length, searchesFailed: 0, groupsFound: 1, meetups: 5 });
   });
 
+  it('stops searching once a bot check answers, and still visits every known group', async () => {
+    const db = await testDb();
+    await upsertGroup(db, { source: 'daangn', externalId: 'b7nnwocr7gc5', name: 'old', url: DAANGN_GROUP });
+    const { somoim } = fakes();
+    const daangn = fakeFetcher({
+      ...Object.fromEntries(regions.map((r) => [daangnSearchUrl(r), new BlockedError(daangnSearchUrl(r))])),
+      [DAANGN_GROUP]: fixture('daangn-group-climbing.html'),
+    });
+    const lines: string[] = [];
+    const [, s] = await runScrape({ db, somoim: somoim.fetcher, daangn: daangn.fetcher, now: NOW, log: (l) => lines.push(l), daangnSitemapGroups: async () => [] });
+    expect(daangn.calls).toEqual([daangnSearchUrl(regions[0]), DAANGN_GROUP]);
+    expect(s).toMatchObject({ searchesBlocked: regions.length, searchesFailed: 0, searchesEmpty: 0, groupsFound: 1 });
+    expect(lines.filter((l) => l.startsWith('::warning::') && l.includes('bot check'))).toHaveLength(1);
+  });
+
   it('visits every known group when a search fails', async () => {
     const db = await testDb();
     await idleGroup(db);
@@ -239,7 +254,7 @@ describe('runScrape: cancellations', () => {
 });
 
 describe('runOk', () => {
-  const base = { groupsFound: 10, groupsOk: 10, groupsFailed: 0, meetups: 5, matched: 2, removed: 0, truncatedGroups: 0, removalsBlocked: false, searches: 4, searchesFailed: 0, searchesEmpty: 0 };
+  const base = { groupsFound: 10, groupsOk: 10, groupsFailed: 0, meetups: 5, matched: 2, removed: 0, truncatedGroups: 0, removalsBlocked: false, searches: 4, searchesFailed: 0, searchesEmpty: 0, searchesBlocked: 0 };
 
   it('is ok when every source mostly worked', () => {
     expect(runOk([{ ...base, source: 'somoim' }, { ...base, source: 'daangn' }])).toBe(true);
