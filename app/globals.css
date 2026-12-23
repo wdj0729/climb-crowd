@@ -15,6 +15,7 @@
   --color-busy: #c8401a;
   --color-normal: #f8a03a;
   --color-quiet: #2c7d63;
+  --color-filling: #fbcf9c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -50,7 +51,7 @@ body {
 .gym-pin[data-level='normal'] { background: var(--color-normal); color: #171717; }
 .gym-pin[data-level='quiet'] { background: var(--color-quiet); }
 /* The faded bar's colour on white, but opaque so the map doesn't show through. */
-.gym-pin[data-level='filling'] { background: #fbcf9c; color: #171717; }
+.gym-pin[data-level='filling'] { background: var(--color-filling); color: #171717; }
 .gym-pin[data-level='none'] { background: #6b7280; }
 .gym-pin[data-favorite='true'] { border-color: #171717; }
 .gym-pin[data-selected='true'] { outline: 3px solid #2563eb; outline-offset: 1px; transform: scale(1.15); }

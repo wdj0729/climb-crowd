@@ -69,3 +69,9 @@ export function layoutPins(spots: PinSpot[]): Map<string, PinPlace> {
   }
   return new Map(spots.map((s, i) => [s.id, { dx: at[i].x - s.x, dy: at[i].y - s.y, label: labelled.has(i) }]));
 }
+
+/** "0" would read as an empty gym; all we know is that no crew signed up. */
+export function pinText(p: { total: number; untimed: number }): string {
+  if (p.total > 0) return String(p.total);
+  return p.untimed > 0 ? '?' : '–';
+}

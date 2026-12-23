@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
 import { LEVEL_NAMES, type CrowdLevel } from '@/lib/crowd';
-import { layoutPins, PIN_SIZE, type PinPlace } from '@/lib/pins';
+import { layoutPins, PIN_SIZE, pinText, type PinPlace } from '@/lib/pins';
 
 export interface GymPoint {
   id: string;
@@ -28,12 +28,6 @@ const SEOUL: L.LatLngTuple = [37.5465, 126.99];
 let lastViewport: { center: L.LatLng; zoom: number } | null = null;
 /** The gym the map last moved to, so coming back doesn't move it there again. */
 let lastShown: string | null = null;
-
-// "0" would read as an empty gym; all we know is that no crew signed up.
-function pinText(p: GymPoint): string {
-  if (p.total > 0) return String(p.total);
-  return p.untimed > 0 ? '?' : '–';
-}
 
 function pinTitle(p: GymPoint): string {
   const count =
@@ -111,7 +105,7 @@ export default function GymMap(props: {
       fitted.current = true;
       m.invalidateSize({ pan: false }); // the day tabs appear along with the gyms and take some of the height
       const bounds = L.latLngBounds(props.points.map((p) => [p.lat, p.lon]));
-      m.fitBounds(bounds, { padding: [24, 24], maxZoom: 14, animate: false });
+      m.fitBounds(bounds, { paddingTopLeft: [24, 52], paddingBottomRight: [24, 24], maxZoom: 14, animate: false });
     }
 
     const draw = () => {
@@ -140,8 +134,8 @@ export default function GymMap(props: {
 
     const picked = props.points.find((p) => p.id === props.selectedId);
     if (picked && lastShown !== picked.id) {
-      // The gym's panel covers the lower part of the map; keep the pin above it.
-      m.panInside([picked.lat, picked.lon], { paddingTopLeft: [40, 80], paddingBottomRight: [40, m.getSize().y * 0.6 + 40] });
+      // The legend covers the top of the map; keep the pin below it.
+      m.panInside([picked.lat, picked.lon], { paddingTopLeft: [40, 64], paddingBottomRight: [40, 40] });
     }
     // A gym from a shared link is selected before its pin is loaded; it hasn't been shown yet.
     if (picked || !props.selectedId) lastShown = props.selectedId;
