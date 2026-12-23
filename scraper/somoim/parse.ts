@@ -19,6 +19,21 @@ export function somoimSearchUrl(keyword: string): string {
   return `${BASE}/groups/search/${encodeURIComponent('서울특별시')}/${encodeURIComponent('마포구')}/${encodeURIComponent(keyword)}`;
 }
 
+// The keyword searches put groups near the visitor first and stop at 50, so from GitHub's servers they miss many
+// Seoul crews. These pages list an area's climbing groups for everyone. Somoim has them for no other part of Seoul;
+// crews from 인천 and 수원 often climb in Seoul.
+export const SOMOIM_AREA_PAGES = ['강남-클라이밍-모임', '홍대-클라이밍-모임', '인천-클라이밍-모임', '수원-클라이밍-모임'].map((p) => `${BASE}/${encodeURIComponent(p)}`);
+
+const GROUP_PATH = /^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\d)\/?$/;
+
+/** The group page for any link to the group, such as one shared for a single meetup. */
+export function somoimGroupUrl(link: string): string | null {
+  if (!URL.canParse(link)) return null;
+  const { hostname, pathname } = new URL(link);
+  const id = /^(www\.)?somoim\.co\.kr$/.test(hostname) && pathname.match(GROUP_PATH)?.[1];
+  return id ? `${BASE}/${id}` : null;
+}
+
 /** Group links look like /{uuid}{digit}. */
 export function parseSomoimSearch(html: string): string[] {
   const ids = new Set<string>();

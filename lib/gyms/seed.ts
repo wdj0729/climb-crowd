@@ -28,7 +28,7 @@ export interface Gym {
 export const BRANDS: Brand[] = [
   { id: 'theclimb', name: '더클라임', aliases: ['더클라임', '더클라이밍', '더클', 'theclimb'] },
   { id: 'climbingpark', name: '클라이밍파크', aliases: ['클라이밍파크', '클팍', 'climbingpark'] },
-  { id: 'seoulforest', name: '서울숲클라이밍', aliases: ['서울숲클라이밍', '서울숲'] },
+  { id: 'seoulforest', name: '서울숲클라이밍', aliases: ['서울숲클라이밍', '서울숲', '설숲'] },
   { id: 'peakers', name: '피커스', aliases: ['피커스클라이밍', '피커스', 'peakers'] },
   { id: 'sonsangwon', name: '손상원클라이밍짐', aliases: ['손상원클라이밍짐', '손상원클라이밍', '손상원'] },
   { id: 'alle', name: '알레클라이밍', aliases: ['알레클라이밍', '알레클라임', '알레'] },
@@ -45,7 +45,7 @@ export const BRANDS: Brand[] = [
   { id: 'groot', name: '그루트', aliases: ['그루트클라이밍', '그루트'] },
   { id: 'hook', name: '훅클라이밍', aliases: ['훅클라이밍', '훅클'] },
   { id: 'dotclimb', name: '닷클라임', aliases: ['닷클라이밍짐', '닷클라임', '닷클라이밍'] },
-  { id: 'offthewall', name: '오프더월', aliases: ['오프더월클라이밍', '오프더월'] },
+  { id: 'offthewall', name: '오프더월', aliases: ['오프더월클라이밍', '오프더월', '옾더월'] },
   { id: 'cracker', name: '크래커클라이밍', aliases: ['크래커클라이밍', '크래커'] },
 ];
 
@@ -66,6 +66,16 @@ function naverUrl(g: SeedRow): string {
   return g.naver ?? `https://map.naver.com/p/search/${encodeURIComponent(`${g.name} ${g.address.split(' ')[1]}`)}`;
 }
 
+/** What crews call a gym besides its name. `branch` goes with the brand's names; `place` is trusted only in the place field. */
+const NICKNAMES: Record<string, { text?: string[]; branch?: string[]; place?: string[] }> = {
+  'seoulforest-guro': { text: ['구로숲'] },
+  'seoulforest-yeongdeungpo': { text: ['영등숲', '엉덩숲'] },
+  'sonsangwon-gangnam': { place: ['강손'] },
+  'hook-wangsimni': { text: ['왕십리훅'] },
+  twoyears: { text: ['이년집'] },
+  'alle-cheonho': { branch: ['강동'] },
+};
+
 const NAME_SUFFIX = /\s*(클라이밍\s*짐|클라이밍\s*센터|클라이밍)$/;
 const MIN_SHORT_NAME = 3;
 
@@ -81,9 +91,9 @@ export const GYMS: Gym[] = (seoulGyms as SeedRow[]).map((g) => ({
   brandId: g.brandId,
   name: g.name,
   branch: g.branch,
-  branchAliases: g.branch ? [g.branch] : [],
-  extraAliases: [g.name],
-  placeAliases: shortName(g),
+  branchAliases: [...(g.branch ? [g.branch] : []), ...(NICKNAMES[g.id]?.branch ?? [])],
+  extraAliases: [g.name, ...(NICKNAMES[g.id]?.text ?? [])],
+  placeAliases: [...shortName(g), ...(NICKNAMES[g.id]?.place ?? [])],
   address: g.address,
   lat: g.lat,
   lon: g.lon,

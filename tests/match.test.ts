@@ -44,6 +44,27 @@ describe('matchGym', () => {
     expect(match({ title: '더클 강남 7시까지' })).toBe('theclimb-gangnam');
   });
 
+  it('matches the gym nicknames crews use', () => {
+    expect(match({ placeText: '구로숲', title: '구로숲 궈궈' })).toBe('seoulforest-guro');
+    expect(match({ placeText: '구로', title: '설숲 구로 주말클' })).toBe('seoulforest-guro');
+    expect(match({ placeText: '설숲 종로', title: '크리스마스벙' })).toBe('seoulforest-jongno');
+    expect(match({ placeText: '서울숲클라이밍 영등숲', title: '토요일클밍' })).toBe('seoulforest-yeongdeungpo');
+    expect(match({ title: '🚗 엉덩숲 원정' })).toBe('seoulforest-yeongdeungpo');
+    expect(match({ placeText: '강손', title: '저녁벙' })).toBe('sonsangwon-gangnam');
+    expect(match({ placeText: '-', title: '12/26(토) 왕십리 훅' })).toBe('hook-wangsimni');
+    expect(match({ placeText: '염창 이년집', title: '2years / 정기모임' })).toBe('twoyears');
+    expect(match({ placeText: '이태원', title: '옾더월 이태원 퇴근클' })).toBe('offthewall');
+  });
+
+  it('knows 알레 천호점 by its district too', () => {
+    expect(match({ placeText: '알레클라이밍 강동', title: '낮클' })).toBe('alle-cheonho');
+    expect(match({ placeText: '천호대로177길 39 지하 2층', title: '12.26 토 강동알레' })).toBe('alle-cheonho');
+  });
+
+  it('does not find a two-letter nickname inside other words in a title', () => {
+    expect(match({ title: '건강손실 막는 운동' })).toBeNull();
+  });
+
   it('matches a place tag by name and coordinates', () => {
     expect(match({ placeText: '피커스클라이밍신촌', title: '신촌해변', placeLat: 37.5565639285478, placeLon: 126.940328119434 })).toBe('peakers-sinchon');
   });

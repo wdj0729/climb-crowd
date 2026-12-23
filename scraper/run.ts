@@ -8,11 +8,14 @@ import {
   recordRun, rematchUnmatched, upsertGroup, upsertMeetups, usualGroupCounts,
 } from '@/lib/store';
 import type { RawGroup, RawMeetup, Source } from '@/lib/types';
-import { daangnSearchUrl, groupIdFromUrl, parseDaangnGroup, parseDaangnSearch, parseGroupList, parseGroupSitemap, type DaangnRegion } from './daangn/parse';
+import { daangnGroupUrl, daangnSearchUrl, groupIdFromUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from './daangn/parse';
 import regions from './daangn/regions.json';
+import { parseGroupList } from './group-list';
 import { BlockedError, BROWSER_UA, createFetcher, type Fetcher } from './http';
 import { isDue } from './schedule';
-import { parseSomoimGroup, parseSomoimSearch, SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from './somoim/parse';
+import {
+  parseSomoimGroup, parseSomoimSearch, SOMOIM_AREA_PAGES, SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimGroupUrl, somoimSearchUrl,
+} from './somoim/parse';
 
 export interface ScrapeStats {
   source: Source;
@@ -41,8 +44,8 @@ interface Deps {
   log: (m: string) => void;
   /** Extra Daangn group URLs from the group sitemap. */
   daangnSitemapGroups: () => Promise<string[]>;
-  /** Daangn group URLs added by hand in groups.txt. */
-  daangnListedGroups?: string[];
+  /** Group URLs added by hand in each source's groups.txt. */
+  listedGroups?: Partial<Record<Source, string[]>>;
 }
 
 // Daangn group pages embed only the five most recent meetups.
@@ -185,11 +188,11 @@ export async function runScrape(deps: Deps): Promise<ScrapeStats[]> {
   const somoim: SourcePlan = {
     source: 'somoim',
     fetcher: deps.somoim,
-    searches: SOMOIM_KEYWORDS.map((k) => ({
-      url: somoimSearchUrl(k),
+    searches: [...SOMOIM_KEYWORDS.map(somoimSearchUrl), ...SOMOIM_AREA_PAGES].map((url) => ({
+      url,
       groups: (html) => parseSomoimSearch(html).map((id) => `https://www.somoim.co.kr/${id}`),
     })),
-    listedGroups: [],
+    listedGroups: deps.listedGroups?.somoim ?? [],
     extraGroups: async () => [],
     groupId: (url) => new URL(url).pathname.slice(1),
     parseGroup: (html, url) => parseSomoimGroup(html, new URL(url).pathname.slice(1)),
@@ -202,7 +205,7 @@ export async function runScrape(deps: Deps): Promise<ScrapeStats[]> {
       url: daangnSearchUrl(r),
       groups: (html) => parseDaangnSearch(html).map((g) => g.url),
     })),
-    listedGroups: deps.daangnListedGroups ?? [],
+    listedGroups: deps.listedGroups?.daangn ?? [],
     extraGroups: deps.daangnSitemapGroups,
     groupId: groupIdFromUrl,
     parseGroup: parseDaangnGroup,
@@ -220,9 +223,9 @@ async function daangnSitemapGroups(): Promise<string[]> {
   return parseGroupSitemap(Buffer.from(await res.arrayBuffer()));
 }
 
-function daangnListedGroups(): string[] {
-  const { urls, invalid } = parseGroupList(readFileSync(path.join(import.meta.dirname, 'daangn/groups.txt'), 'utf8'));
-  for (const line of invalid) console.log(`::warning::groups.txt: not a Daangn group link, skipped: ${line}`);
+function readGroupList(source: Source, toUrl: (link: string) => string | null): string[] {
+  const { urls, invalid } = parseGroupList(readFileSync(path.join(import.meta.dirname, source, 'groups.txt'), 'utf8'), toUrl);
+  for (const line of invalid) console.log(`::warning::${source}/groups.txt: not a group link, skipped: ${line}`);
   return urls;
 }
 
@@ -256,7 +259,7 @@ async function main() {
       now: startedAt,
       log: (m) => console.log(m),
       daangnSitemapGroups,
-      daangnListedGroups: daangnListedGroups(),
+      listedGroups: { somoim: readGroupList('somoim', somoimGroupUrl), daangn: readGroupList('daangn', daangnGroupUrl) },
     });
     const usualGroups = await usualGroupCounts(db, new Date(startedAt.getTime() - USUAL_GROUPS_DAYS * 24 * 60 * 60 * 1000));
     console.log(`usual groups per run: ${JSON.stringify(usualGroups)}`);
