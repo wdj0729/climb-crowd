@@ -1,4 +1,6 @@
-import * as cheerio from 'cheerio';
+import { selectAll, selectOne } from 'css-select';
+import { isTag, type AnyNode, type Element } from 'domhandler';
+import { DomUtils, parseDocument } from 'htmlparser2';
 import { kstFromParts } from '@/lib/time';
 import type { RawGroup, RawMeetup } from '@/lib/types';
 
@@ -24,36 +26,42 @@ export function parseSomoimSearch(html: string): string[] {
   return [...ids];
 }
 
-export function parseSomoimGroup(html: string, groupId: string): { group: RawGroup; meetups: RawMeetup[] } {
-  const $ = cheerio.load(html);
-  const url = `${BASE}/${groupId}`;
-  const group: RawGroup = { source: 'somoim', externalId: groupId, name: $('h1').first().text().trim(), url };
+const all = (selector: string, root: AnyNode) => selectAll<AnyNode, Element>(selector, root);
+const first = (selector: string, root: AnyNode) => selectOne<AnyNode, Element>(selector, root);
+const text = (node: AnyNode | null) => (node ? DomUtils.textContent(node).trim() : '');
 
-  const heading = $('h2').filter((_, el) => $(el).text().trim().startsWith('정모 일정')).first();
+export function parseSomoimGroup(html: string, groupId: string): { group: RawGroup; meetups: RawMeetup[] } {
+  const page = parseDocument(html);
+  const url = `${BASE}/${groupId}`;
+  const group: RawGroup = { source: 'somoim', externalId: groupId, name: text(first('h1', page)), url };
+
+  const heading = all('h2', page).find((el) => text(el).startsWith('정모 일정'));
   // Every real group page has this heading, even with no meetups; without it we got some other page.
-  if (!heading.length) throw new Error('no 정모 일정 section on the page');
-  const cards = heading.next().children('div');
+  if (!heading) throw new Error('no 정모 일정 section on the page');
+  const list = DomUtils.nextElementSibling(heading);
+  const cards = list ? list.children.filter(isTag).filter((el) => el.name === 'div') : [];
   // The thumbnail is named {groupId}{YYYYMMDDHHmm}s{n}.png in KST; the visible date is relative ("내일").
   // The time is a plain number without leading zeros: 9:00 is "900" and midnight, also used for no set time, is "0".
   const stamp = new RegExp(`${groupId}(\\d{4})(\\d{2})(\\d{2})(\\d{1,4})s\\d+\\.png`);
 
   const meetups: RawMeetup[] = [];
-  cards.each((_, el) => {
-    const card = $(el);
-    const m = card.find('img').toArray().map((img) => $(img).attr('src') ?? '').map((src) => src.match(stamp)).find(Boolean);
-    if (!m) return;
+  for (const card of cards) {
+    const m = all('img', card).map((img) => (img.attribs.src ?? '').match(stamp)).find(Boolean);
+    if (!m) continue;
     const [, y, mo, d] = m.map(Number);
     const time = m[4].padStart(4, '0');
-    const counts = card.find('span > span').toArray().map((s) => $(s).text().trim());
+    const counts = all('span > span', card).map((el) => text(el));
     const slash = counts.indexOf('/');
     const participants = slash > 0 ? Number(counts[slash - 1]) : 0;
     const capacity = slash > 0 && counts[slash + 1] ? Number(counts[slash + 1]) : null;
-    const place = card.find('img[src="/i_location2.svg"]').parent().next('p').text().trim();
+    const pin = first('img[src="/i_location2.svg"]', card);
+    const beside = pin?.parent && isTag(pin.parent) ? DomUtils.nextElementSibling(pin.parent) : null;
+    const place = beside?.name === 'p' ? text(beside) : '';
     meetups.push({
       source: 'somoim',
       externalId: `${groupId}:${m[1]}${m[2]}${m[3]}${time}`,
       groupExternalId: groupId,
-      title: card.find('h3').first().text().trim(),
+      title: text(first('h3', card)),
       startsAt: kstFromParts(y, mo, d, Number(time.slice(0, 2)), Number(time.slice(2))),
       participants: Number.isFinite(participants) ? participants : 0,
       capacity: capacity != null && Number.isFinite(capacity) ? capacity : null,
@@ -62,10 +70,10 @@ export function parseSomoimGroup(html: string, groupId: string): { group: RawGro
       placeLon: null,
       url,
     });
-  });
+  }
   // The heading counts the listed meetups ("정모 일정 2"). Reading fewer means the page layout changed, and
   // passing that off as "no meetups" would get the stored ones deleted.
-  const declared = Number(heading.text().match(/\d+/)?.[0] ?? 0);
+  const declared = Number(text(heading).match(/\d+/)?.[0] ?? 0);
   const expected = Math.max(cards.length, Math.min(declared, SOMOIM_PAGE_MEETUPS));
   if (meetups.length < expected) throw new Error(`read ${meetups.length} of ${expected} meetups on the page`);
   return { group, meetups };
