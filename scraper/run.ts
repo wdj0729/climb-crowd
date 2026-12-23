@@ -65,6 +65,8 @@ interface SourcePlan {
   fetcher: Fetcher;
   /** Search pages to read, each yielding group page URLs. */
   searches: { url: string; groups: (html: string) => string[] }[];
+  /** The searches show only some of the groups even when they work, so every known group is visited each run. */
+  searchesArePartial: boolean;
   listedGroups: string[];
   extraGroups: () => Promise<string[]>;
   /** Stable group id for a group page URL (the same group can appear under several URL forms). */
@@ -116,7 +118,7 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
     log(`::warning::${plan.source} search ${why}, so new groups are not being found`);
   }
   // Groups that dropped out of search results still need a visit so their cancellations are seen.
-  const known = searchesMissed > 0 ? await listKnownGroups(db, plan.source) : await listGroupsWithFutureMeetups(db, plan.source, now);
+  const known = plan.searchesArePartial || searchesMissed > 0 ? await listKnownGroups(db, plan.source) : await listGroupsWithFutureMeetups(db, plan.source, now);
   for (const g of known) if (!groups.has(g.externalId)) groups.set(g.externalId, g.url);
   stats.groupsFound = groups.size;
   log(`[${plan.source}] ${groups.size} groups`);
@@ -192,6 +194,7 @@ export async function runScrape(deps: Deps): Promise<ScrapeStats[]> {
       url,
       groups: (html) => parseSomoimSearch(html).map((id) => `https://www.somoim.co.kr/${id}`),
     })),
+    searchesArePartial: true,
     listedGroups: deps.listedGroups?.somoim ?? [],
     extraGroups: async () => [],
     groupId: (url) => new URL(url).pathname.slice(1),
@@ -205,6 +208,7 @@ export async function runScrape(deps: Deps): Promise<ScrapeStats[]> {
       url: daangnSearchUrl(r),
       groups: (html) => parseDaangnSearch(html).map((g) => g.url),
     })),
+    searchesArePartial: false,
     listedGroups: deps.listedGroups?.daangn ?? [],
     extraGroups: deps.daangnSitemapGroups,
     groupId: groupIdFromUrl,

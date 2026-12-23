@@ -228,6 +228,22 @@ describe('runScrape: searches that come back empty', () => {
     expect(s.searchesEmpty).toBe(0);
   });
 
+  it('visits idle known somoim groups even while every search works, since those show only some groups', async () => {
+    const db = await testDb();
+    const idle = `https://www.somoim.co.kr/${EMPTY}`;
+    await upsertGroup(db, { source: 'somoim', externalId: EMPTY, name: 'idle', url: idle });
+    const page = `<a href="/${CLIMB}">a</a>`;
+    const s = fakeFetcher({
+      ...Object.fromEntries([...SOMOIM_KEYWORDS.map(somoimSearchUrl), ...SOMOIM_AREA_PAGES].map((u) => [u, page])),
+      [`https://www.somoim.co.kr/${CLIMB}`]: fixture('somoim-group-climb.html'), [idle]: fixture('somoim-group-empty.html'),
+    });
+    const lines: string[] = [];
+    const stats = await runScrape({ db, somoim: s.fetcher, daangn: fakes().daangn.fetcher, now: NOW, log: (l) => lines.push(l), daangnSitemapGroups: async () => [] });
+    expect(s.calls.filter((c) => c === idle)).toHaveLength(1);
+    expect(stats.find((x) => x.source === 'somoim')).toMatchObject({ searchesEmpty: 0, groupsFound: 2, groupsOk: 2 });
+    expect(lines.filter((l) => l.includes('[somoim]') && l.includes('listed no groups'))).toEqual([]);
+  });
+
   it('raises a GitHub Actions warning when most searches gave nothing', async () => {
     const lines: string[] = [];
     await scrape(await testDb(), fakeFetcher({}).fetcher, (m) => lines.push(m));
