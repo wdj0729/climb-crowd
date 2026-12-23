@@ -125,6 +125,20 @@ describe('runScrape: discovery and failures', () => {
     void daangn;
   });
 
+  it('visits listed daangn groups even when search and sitemap give nothing', async () => {
+    const db = await testDb();
+    const { somoim } = fakes();
+    const d = fakeFetcher({ [DAANGN_GROUP]: fixture('daangn-group-climbing.html') });
+    const stats = await runScrape({
+      db, somoim: somoim.fetcher, daangn: d.fetcher, now: NOW, log: quiet,
+      daangnSitemapGroups: async () => { throw new Error('HTTP 500'); }, daangnListedGroups: [DAANGN_GROUP, DAANGN_GROUP],
+    });
+    expect(d.calls.filter((c) => c === DAANGN_GROUP)).toHaveLength(1);
+    expect(stats.find((x) => x.source === 'daangn')).toMatchObject({ groupsFound: 1, groupsOk: 1 });
+    const ids = (await listWeekMeetups(db, NOW, new Date('2026-11-05T00:00:00Z'))).map((m) => m.id);
+    expect(ids).toContain('daangn:306253610');
+  });
+
   it('revisits known groups that searches no longer list, and clears a group that is gone', async () => {
     const db = await testDb();
     const lost = 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee1';
