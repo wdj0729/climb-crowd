@@ -249,3 +249,80 @@ describe('Home refresh', () => {
     expect(screen.getByRole('tab', { name: /오늘/ })).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+describe('Home sharing', () => {
+  beforeEach(() => {
+    week = {
+      days: ['2026-10-23', '2026-10-24'], lastScrapeAt: null,
+      meetups: [meetup('b', 'theclimb-gangnam', '2026-10-24T08:00:00.000Z', 25)], // 토 17:00
+    };
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+  const define = (key: 'share' | 'clipboard', value: unknown) => Object.defineProperty(navigator, key, { configurable: true, value });
+
+  it('opens a shared gym and day on the map, with home behind it', async () => {
+    history.replaceState(null, '', '/?gym=theclimb-gangnam&day=2026-10-24');
+    await renderHome(['peakers-jongno']);
+    expect(await screen.findByRole('heading', { name: '더클라임 강남점' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /토/ })).toHaveAttribute('aria-selected', 'true');
+    expect(location.search).toBe(''); // reopening the app later must not jump back to this gym
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
+    expect(await screen.findByRole('region', { name: '피커스 종로점' })).toBeInTheDocument();
+  });
+
+  it('shows today for a link whose day has passed, even when no crew meets there any more', async () => {
+    history.replaceState(null, '', '/?gym=theclimb-mullae&day=2026-10-01');
+    await renderHome();
+    expect(await screen.findByRole('heading', { name: '더클라임 문래점' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /오늘/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('등록된 정모 없음')).toBeInTheDocument();
+  });
+
+  async function openShared() {
+    history.replaceState(null, '', '/?gym=theclimb-gangnam&day=2026-10-24');
+    await renderHome();
+    return screen.findByRole('button', { name: '공유' });
+  }
+  const url = 'http://localhost:3000/?gym=theclimb-gangnam&day=2026-10-24';
+
+  it("hands the link to the phone's share sheet", async () => {
+    const share = vi.fn(async () => {});
+    define('share', share);
+    fireEvent.click(await openShared());
+    await waitFor(() => expect(share).toHaveBeenCalledWith({ title: '더클라임 강남점 10월 24일 (토)', url }));
+  });
+
+  it('copies the link where there is no share sheet', async () => {
+    const writeText = vi.fn(async () => {});
+    define('clipboard', { writeText });
+    fireEvent.click(await openShared());
+    expect(await screen.findByText('링크를 복사했어요')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(url);
+  });
+
+  it('does not copy when the share sheet is just closed', async () => {
+    const writeText = vi.fn(async () => {});
+    define('clipboard', { writeText });
+    const share = vi.fn(async () => { throw new DOMException('closed', 'AbortError'); });
+    define('share', share);
+    fireEvent.click(await openShared());
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    await act(async () => {});
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('says so when the link could not be copied', async () => {
+    fireEvent.click(await openShared()); // no clipboard at all
+    expect(await screen.findByText('링크를 복사하지 못했어요')).toBeInTheDocument();
+  });
+
+  it('links to Naver map', async () => {
+    await openShared();
+    const link = screen.getByRole('link', { name: '네이버지도' });
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/map\.naver\.com\//);
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+});

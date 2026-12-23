@@ -109,6 +109,7 @@ export default function GymMap(props: {
     if (!m || !group) return;
     if (!fitted.current && props.points.length) {
       fitted.current = true;
+      m.invalidateSize({ pan: false }); // the day tabs appear along with the gyms and take some of the height
       const bounds = L.latLngBounds(props.points.map((p) => [p.lat, p.lon]));
       m.fitBounds(bounds, { padding: [24, 24], maxZoom: 14, animate: false });
     }
@@ -142,7 +143,8 @@ export default function GymMap(props: {
       // The gym's panel covers the lower part of the map; keep the pin above it.
       m.panInside([picked.lat, picked.lon], { paddingTopLeft: [40, 80], paddingBottomRight: [40, m.getSize().y * 0.6 + 40] });
     }
-    lastShown = props.selectedId;
+    // A gym from a shared link is selected before its pin is loaded; it hasn't been shown yet.
+    if (picked || !props.selectedId) lastShown = props.selectedId;
     return () => {
       m.off('zoomend', draw);
     };

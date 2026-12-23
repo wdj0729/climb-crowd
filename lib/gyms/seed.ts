@@ -22,6 +22,7 @@ export interface Gym {
   lon: number;
   /** Where the address and coordinates were checked. */
   source: string;
+  naverUrl: string;
 }
 
 export const BRANDS: Brand[] = [
@@ -57,6 +58,12 @@ interface SeedRow {
   lat: number;
   lon: number;
   source: string;
+  naver: string | null;
+}
+
+/** The gym's own page on Naver map, or a search by name and 구 when the list has none. */
+function naverUrl(g: SeedRow): string {
+  return g.naver ?? `https://map.naver.com/p/search/${encodeURIComponent(`${g.name} ${g.address.split(' ')[1]}`)}`;
 }
 
 const NAME_SUFFIX = /\s*(클라이밍\s*짐|클라이밍\s*센터|클라이밍)$/;
@@ -81,4 +88,5 @@ export const GYMS: Gym[] = (seoulGyms as SeedRow[]).map((g) => ({
   lat: g.lat,
   lon: g.lon,
   source: g.source,
+  naverUrl: naverUrl(g),
 }));
