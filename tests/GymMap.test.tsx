@@ -45,4 +45,12 @@ describe('GymMap', () => {
     expect(maps[1].getCenter().lat).toBeCloseTo(37.65, 3);
     expect(pan).toHaveBeenCalledTimes(1);
   });
+
+  it('moves to a gym from a shared link once its pin arrives', () => {
+    const pan = vi.spyOn(L.Map.prototype, 'panInside');
+    const { rerender } = render(<GymMap points={[]} selectedId="d" onSelect={() => {}} />);
+    expect(pan).not.toHaveBeenCalled();
+    rerender(<GymMap points={points} selectedId="d" onSelect={() => {}} />);
+    expect(pan).toHaveBeenCalledTimes(1);
+  });
 });

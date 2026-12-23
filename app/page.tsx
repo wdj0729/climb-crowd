@@ -8,9 +8,11 @@ import { FavoritesWeek, type GymWeek } from '@/components/FavoritesWeek';
 import { GymPicker } from '@/components/GymPicker';
 import type { GymPoint } from '@/components/GymMap';
 import { SettingsPanel } from '@/components/SettingsPanel';
+import { ShareButton } from '@/components/ShareButton';
 import { WeekBars } from '@/components/WeekBars';
 import { crowdLevel, dayBuckets, headcount, isRental, isStillFilling, LEVEL_NAMES, type DayBucket } from '@/lib/crowd';
 import { GYMS } from '@/lib/gyms/seed';
+import { gymPath, readGymLink } from '@/lib/link';
 import { kstDateKey, kstMinutesOfDay } from '@/lib/time';
 import type { WeekResponse } from '@/lib/types';
 import { isAboveUsual, usualCrowd } from '@/lib/usual';
@@ -112,6 +114,20 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    const link = readGymLink(location.search);
+    if (!link) return;
+    // Put home behind the map, and drop the link so that reopening the app later starts at home.
+    // Next.js keeps its own fields in the state and reloads the page if they are missing.
+    history.replaceState(history.state, '', location.pathname);
+    history.pushState({ ...history.state, view: 'map' satisfies View }, '');
+    // The address can only be read after hydration: the page is prerendered without it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedGym(link.gymId);
+    setDay(link.day);
+    setView('map');
+  }, []);
+
   function open(next: View) {
     history.pushState({ view: next }, '');
     setView(next);
@@ -133,9 +149,10 @@ export default function Home() {
   // Favourites always show on the map; other gyms appear on days a crew meets there in the time window.
   const buckets = useMemo(() => {
     if (!week) return new Map<string, DayBucket[]>();
-    const ids = new Set([...settings.favorites, ...week.meetups.map((m) => m.gymId)]);
+    // The gym being looked at may have come from a shared link, with no meetups this week.
+    const ids = new Set([...settings.favorites, ...week.meetups.map((m) => m.gymId), ...(selectedGym ? [selectedGym] : [])]);
     return new Map([...ids].filter((id) => gymById.has(id)).map((id) => [id, dayBuckets(week.meetups, id, week.days, settings)]));
-  }, [week, settings]);
+  }, [week, settings, selectedGym]);
 
   const points = useMemo<GymPoint[]>(
     () =>
@@ -254,6 +271,18 @@ export default function Home() {
               {usual != null && date && <p className="mt-1 text-xs opacity-70">{usualLabel(date, usual, selectedPoint.total)}</p>}
               {selectedBucket && hasRental(selectedBucket) && (
                 <p className="mt-1 text-xs font-medium">대관 일정이 있어요. 이용할 수 있는지 암장에 확인해 보세요.</p>
+              )}
+              {date && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  <ShareButton
+                    title={`${selectedPoint.name} ${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일 (${weekdayName(date)})`}
+                    path={gymPath(selectedPoint.id, date)}
+                    className={pill}
+                  />
+                  <a href={gymById.get(selectedPoint.id)!.naverUrl} target="_blank" rel="noreferrer" className={pill}>
+                    네이버지도
+                  </a>
+                </div>
               )}
               <div className="mt-2">
                 <WeekBars
