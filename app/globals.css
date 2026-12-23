@@ -39,7 +39,10 @@ body {
   cursor: pointer;
 }
 .gym-pin[data-level='busy'] { background: #e4572e; }
-.gym-pin[data-level='some'] { background: #f8a03a; }
+.gym-pin[data-level='normal'] { background: #f8a03a; }
+.gym-pin[data-level='quiet'] { background: #3a9d7e; }
+/* The faded bar's colour on white, but opaque so the map doesn't show through. */
+.gym-pin[data-level='filling'] { background: #fbcf9c; color: #171717; }
 .gym-pin[data-level='none'] { background: #9ca3af; opacity: 0.85; }
 .gym-pin[data-favorite='true'] { border-color: #171717; }
 .gym-pin[data-selected='true'] { outline: 3px solid #2563eb; outline-offset: 1px; transform: scale(1.15); }

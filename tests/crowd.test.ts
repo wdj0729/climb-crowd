@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busiestTime, dayBuckets, inWindow, isLesson, isRental } from '@/lib/crowd';
+import { busiestTime, crowdLevel, dayBuckets, inWindow, isLesson, isRental } from '@/lib/crowd';
 import type { WeekMeetup } from '@/lib/types';
 
 const w = { weekdayStart: '18:00', weekendStart: '14:00' };
@@ -133,5 +133,38 @@ describe('busiestTime', () => {
 
   it('ignores meetups without a set time', () => {
     expect(busiestTime([m('a', '2026-10-28T15:00:00Z', 9)])).toBeNull(); // Somoim's midnight
+  });
+});
+
+describe('crowdLevel', () => {
+  const day = '2026-10-29'; // Thu
+  const level = (meetups: WeekMeetup[], dayIndex = 0) =>
+    crowdLevel(dayBuckets(meetups, 'a', [day], { weekdayStart: '18:00', weekendStart: '14:00' })[0], 10, dayIndex);
+  const at = (hhmm: string, participants: number): WeekMeetup => ({
+    ...m('a', new Date(`${day}T${hhmm}:00+09:00`).toISOString(), participants), url: `u${hhmm}${participants}`,
+  });
+
+  it('is busy from the threshold, normal from half of it, and quiet below', () => {
+    expect(level([at('19:00', 10)])).toBe('busy');
+    expect(level([at('19:00', 9)])).toBe('normal');
+    expect(level([at('19:00', 5)])).toBe('normal');
+    expect(level([at('19:00', 4)])).toBe('quiet');
+  });
+
+  it('goes by the people there at once, not the total of the day', () => {
+    expect(level([at('18:00', 6), at('18:30', 6)])).toBe('busy');
+    expect(level([at('18:00', 6), at('21:00', 6)])).toBe('normal');
+  });
+
+  it('does not call a day without crews in the window quiet', () => {
+    expect(level([])).toBe('none');
+    expect(level([at('13:00', 20)])).toBe('none');
+    expect(level([at('19:00', 0)])).toBe('none');
+  });
+
+  it('does not judge a day that is still filling up, unless it is busy already', () => {
+    expect(level([at('19:00', 4)], 3)).toBe('filling');
+    expect(level([at('19:00', 9)], 3)).toBe('filling');
+    expect(level([at('19:00', 10)], 3)).toBe('busy');
   });
 });

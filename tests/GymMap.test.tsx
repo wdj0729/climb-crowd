@@ -5,10 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import GymMap, { type GymPoint } from '@/components/GymMap';
 
 const point = (id: string, lat: number, lon: number, over: Partial<GymPoint> = {}): GymPoint => ({
-  id, name: id, lat, lon, total: 0, untimed: 0, early: 0, rental: false, favorite: false, ...over,
+  id, name: id, lat, lon, total: 0, level: 'none', untimed: 0, early: 0, rental: false, favorite: false, ...over,
 });
-const points = [point('a', 37.5, 126.9, { total: 57, rental: true }), point('b', 37.55, 127.1, { early: 4 }), point('c', 37.6, 127, { untimed: 3 })];
-const show = (selectedId: string | null) => render(<GymMap points={points} busyThreshold={10} selectedId={selectedId} onSelect={() => {}} />);
+const points = [point('a', 37.5, 126.9, { total: 57, level: 'busy', rental: true }), point('b', 37.55, 127.1, { early: 4 }), point('c', 37.6, 127, { untimed: 3 }), point('d', 37.52, 127.05, { total: 3, level: 'quiet' })];
+const show = (selectedId: string | null) => render(<GymMap points={points} selectedId={selectedId} onSelect={() => {}} />);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,8 +18,9 @@ describe('GymMap', () => {
   it('tells busy, early-only, untimed and rented gyms apart', () => {
     const { container } = show(null);
     const pin = (title: string) => container.querySelector(`[title="${title}"]`)!;
-    expect(pin('a 57명 · 대관 있음').querySelector('.gym-pin')).toHaveAttribute('data-level', 'busy');
-    expect(pin('a 57명 · 대관 있음').querySelector('.gym-badge')).toHaveTextContent('대관');
+    expect(pin('a 57명 붐빔 · 대관 있음').querySelector('.gym-pin')).toHaveAttribute('data-level', 'busy');
+    expect(pin('a 57명 붐빔 · 대관 있음').querySelector('.gym-badge')).toHaveTextContent('대관');
+    expect(pin('d 3명 여유').querySelector('.gym-pin')).toHaveAttribute('data-level', 'quiet');
     expect(pin('b 이른 시간에만 4명').querySelector('.gym-pin')).toHaveAttribute('data-level', 'early');
     expect(pin('c 시간 미정 3명').querySelector('.gym-pin')).toHaveTextContent('?');
   });

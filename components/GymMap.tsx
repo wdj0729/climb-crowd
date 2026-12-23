@@ -3,6 +3,7 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
+import { LEVEL_NAMES, type CrowdLevel } from '@/lib/crowd';
 import { layoutPins, PIN_SIZE, type PinPlace } from '@/lib/pins';
 
 export interface GymPoint {
@@ -11,6 +12,7 @@ export interface GymPoint {
   lat: number;
   lon: number;
   total: number;
+  level: CrowdLevel;
   /** Headcount of meetups without a set time, not part of the total. */
   untimed: number;
   /** Headcount of meetups before the user's time window, not part of the total. */
@@ -27,8 +29,8 @@ let lastViewport: { center: L.LatLng; zoom: number } | null = null;
 /** The gym the map last moved to, so coming back doesn't move it there again. */
 let lastShown: string | null = null;
 
-function level(p: GymPoint, busyThreshold: number): 'busy' | 'some' | 'early' | 'none' {
-  if (p.total > 0) return p.total >= busyThreshold ? 'busy' : 'some';
+function pinLevel(p: GymPoint): CrowdLevel | 'early' {
+  if (p.level !== 'none') return p.level;
   return p.early > 0 && p.untimed === 0 ? 'early' : 'none';
 }
 
@@ -41,15 +43,15 @@ function pinText(p: GymPoint): string {
 
 function pinTitle(p: GymPoint): string {
   const count =
-    p.total > 0 ? `${p.total}명` : p.untimed > 0 ? `시간 미정 ${p.untimed}명` : p.early > 0 ? `이른 시간에만 ${p.early}명` : '정모 인원 없음';
+    p.total > 0 ? `${p.total}명 ${LEVEL_NAMES[p.level]}` : p.untimed > 0 ? `시간 미정 ${p.untimed}명` : p.early > 0 ? `이른 시간에만 ${p.early}명` : '정모 인원 없음';
   return `${p.name} ${count}${p.rental ? ' · 대관 있음' : ''}`;
 }
 
-function icon(p: GymPoint, busyThreshold: number, selected: boolean, place: PinPlace): L.DivIcon {
+function icon(p: GymPoint, selected: boolean, place: PinPlace): L.DivIcon {
   const el = document.createElement('div');
   const pin = document.createElement('span');
   pin.className = 'gym-pin';
-  pin.dataset.level = level(p, busyThreshold);
+  pin.dataset.level = pinLevel(p);
   pin.dataset.favorite = String(p.favorite);
   pin.dataset.selected = String(selected);
   pin.textContent = pinText(p);
@@ -73,7 +75,6 @@ function icon(p: GymPoint, busyThreshold: number, selected: boolean, place: PinP
 
 export default function GymMap(props: {
   points: GymPoint[];
-  busyThreshold: number;
   selectedId: string | null;
   onSelect(id: string): void;
 }) {
@@ -131,7 +132,7 @@ export default function GymMap(props: {
       for (const p of sorted) {
         const selected = p.id === props.selectedId;
         L.marker([p.lat, p.lon], {
-          icon: icon(p, props.busyThreshold, selected, places.get(p.id)!),
+          icon: icon(p, selected, places.get(p.id)!),
           title: pinTitle(p),
           zIndexOffset: selected ? 10000 : p.total * 10,
         })
@@ -151,7 +152,7 @@ export default function GymMap(props: {
     return () => {
       m.off('zoomend', draw);
     };
-  }, [props.points, props.busyThreshold, props.selectedId]);
+  }, [props.points, props.selectedId]);
 
   return <div ref={container} className="h-full w-full overflow-hidden rounded-2xl border border-black/10 dark:border-white/15" />;
 }
