@@ -14,11 +14,6 @@ export function FavoritesWeek(props: {
   busyThreshold: number;
   onSelect(gymId: string, date: string): void;
 }) {
-  if (!props.gyms.length) {
-    return (
-      <p className="py-6 text-center text-sm opacity-70">자주 가는 암장을 고르면 이번 주를 한눈에 비교할 수 있어요.</p>
-    );
-  }
   return (
     <div className="space-y-3">
       <ul aria-label="막대 설명" className="flex flex-wrap gap-x-3 gap-y-1 text-xs opacity-80">
@@ -29,7 +24,7 @@ export function FavoritesWeek(props: {
       </ul>
       {props.gyms.map((g) => (
         <section key={g.id} aria-label={g.name} className="rounded-2xl border border-black/10 p-3 dark:border-white/15">
-          <h2 className="mb-1 px-1 text-sm font-semibold">{g.name}</h2>
+          <h3 className="mb-1 px-1 text-sm font-semibold">{g.name}</h3>
           <WeekBars buckets={g.buckets} usual={g.usual} busyThreshold={props.busyThreshold} onSelect={(date) => props.onSelect(g.id, date)} />
         </section>
       ))}
