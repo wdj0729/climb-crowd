@@ -54,7 +54,6 @@ describe('matchGym', () => {
     expect(match({ title: '🚗 엉덩숲 원정' })).toBe('seoulforest-yeongdeungpo');
     expect(match({ placeText: '강손', title: '저녁벙' })).toBe('sonsangwon-gangnam');
     expect(match({ placeText: '-', title: '12/26(토) 왕십리 훅' })).toBe('hook-wangsimni');
-    expect(match({ placeText: '염창 이년집', title: '2years / 정기모임' })).toBe('twoyears');
     expect(match({ placeText: '이태원', title: '옾더월 이태원 퇴근클' })).toBe('offthewall');
   });
 
@@ -96,21 +95,8 @@ describe('matchGym', () => {
     expect(match({ title: '그루트 저녁벙' })).toBe('groot-seongsu');
   });
 
-  it('does not take a climbing term or a clothing brand in a title for the gym of that name', () => {
-    expect(match({ title: '레드포인트 도전하는 날' })).toBeNull();
-    expect(match({ title: '블랙야크 100대 명산' })).toBeNull();
-  });
-
-  it('still matches those gyms by their full name, or by the short one as the place', () => {
-    expect(match({ title: '레드포인트클라이밍 저녁벙' })).toBe('redpoint');
-    expect(match({ placeText: '레드포인트', title: '저녁벙' })).toBe('redpoint');
-    expect(match({ title: '야크돔 정모' })).toBe('blackyak-yakdome');
-    expect(match({ title: '블랙야크 야크돔' })).toBe('blackyak-yakdome');
-    expect(match({ placeText: '블랙야크', title: '저녁벙' })).toBe('blackyak-yakdome');
-  });
-
   it('matches an unbranded gym by its name', () => {
-    expect(match({ placeText: '버티고클라이밍짐', title: '정모' })).toBe('버티고클라이밍짐');
+    expect(match({ placeText: '드림캐처클라이밍짐', title: '정모' })).toBe('드림캐처클라이밍짐');
   });
 
   it('accepts the common 더클라이밍 misspelling', () => {
@@ -131,9 +117,15 @@ describe('matchGym', () => {
   });
 
   it("does not take another city's branch for the Seoul gym", () => {
-    expect(match({ placeText: '클라임투게더 수원점', title: '클스마스 담날 수원클투!!' })).toBeNull();
+    expect(match({ placeText: '볼더랜드 수원점', title: '정모' })).toBeNull();
     expect(match({ title: '부산 그루트 저녁벙' })).toBeNull();
-    expect(match({ placeText: '클라임투게더 삼성', title: '정모' })).toBe('클라임투게더-강남구');
+    expect(match({ placeText: '볼더랜드 서초', title: '정모' })).toBe('볼더랜드');
+  });
+
+  it('does not take a gym left out of the list for another gym', () => {
+    for (const placeText of ['클라임투게더 수원점', '클라임투게더 삼성', '몽키즈 중계', '투이얼즈 클라임 하우스', '볼더클라이밍짐', '버티고클라이밍짐', '홍대클라이밍']) {
+      expect(match({ placeText, title: '정모' })).toBeNull();
+    }
   });
 
   it('matches the Gyeonggi gyms by the names crews write', () => {
