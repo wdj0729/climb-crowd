@@ -38,3 +38,9 @@ export function nextDays(now: Date, n: number): string[] {
   const start = kstStartOfDay(kstDateKey(now)).getTime();
   return Array.from({ length: n }, (_, i) => kstDateKey(new Date(start + i * DAY_MS)));
 }
+
+/** 'HH:MM' in KST. */
+export function kstTime(d: Date): string {
+  const min = kstMinutesOfDay(d);
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+}
