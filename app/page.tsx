@@ -59,7 +59,7 @@ type View = 'home' | 'week' | 'gyms' | 'settings';
 
 const pill = 'rounded-full border border-black/15 px-3 py-1 dark:border-white/20';
 
-function SubScreen(props: { title: string; onBack(): void; children: React.ReactNode }) {
+function SubScreen(props: { title: string; onBack(): void; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-md px-4 pb-16 pt-4">
       <header className="sticky top-0 z-10 -mx-4 mb-3 flex items-center gap-2 bg-[var(--background)] px-4 py-2">
@@ -67,6 +67,7 @@ function SubScreen(props: { title: string; onBack(): void; children: React.React
           ← 뒤로
         </button>
         <h1 className="text-lg font-bold">{props.title}</h1>
+        {props.action && <div className="ml-auto">{props.action}</div>}
       </header>
       {props.children}
     </main>
@@ -162,12 +163,19 @@ export default function Home() {
       .filter((id) => buckets.has(id))
       .map((id) => ({ id, name: gymById.get(id)!.name, buckets: buckets.get(id)!, usual: usualWeek(id) }));
     return (
-      <SubScreen title="내 암장 한 주" onBack={back}>
+      <SubScreen
+        title="내 암장"
+        onBack={back}
+        action={
+          <button type="button" onClick={() => open('gyms')} className={`${pill} text-sm`}>
+            암장 고르기
+          </button>
+        }
+      >
         {week || !settings.favorites.length ? (
           <FavoritesWeek
             gyms={gyms}
             busyThreshold={settings.busyThreshold}
-            onPickGyms={() => open('gyms')}
             onSelect={(gymId, d) => {
               setSelectedGym(gymId);
               setDay(d);
@@ -206,10 +214,7 @@ export default function Home() {
           <h1 className="text-xl font-bold">암장 혼잡도</h1>
           <nav className="flex shrink-0 gap-1 text-sm">
             <button type="button" onClick={() => open('week')} className={pill}>
-              내 암장 한 주
-            </button>
-            <button type="button" onClick={() => open('gyms')} className={pill}>
-              암장
+              내 암장
             </button>
             <button type="button" onClick={() => open('settings')} className={pill}>
               설정

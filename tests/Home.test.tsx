@@ -40,14 +40,19 @@ describe('Home navigation', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
-  it('opens the picker as its own screen and returns with 뒤로', async () => {
-    await renderHome(['peakers-jongno']);
+  it('opens the picker from 내 암장 and returns step by step with 뒤로', async () => {
+    await renderHome();
     await screen.findByTestId('map');
-    fireEvent.click(screen.getByRole('button', { name: '암장' }));
+    fireEvent.click(screen.getByRole('button', { name: '내 암장' }));
+    expect(screen.getByText(/자주 가는 암장을 고르면/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '암장 고르기' }));
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(screen.queryByTestId('map')).toBeNull();
+    fireEvent.click(screen.getByText('피커스 종로점'));
     fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
-    await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
+    expect(await screen.findByRole('region', { name: '피커스 종로점' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
+    expect(await screen.findByTestId('map')).toBeInTheDocument();
   });
 
   it("closes a screen on the phone's back gesture", async () => {
@@ -126,7 +131,7 @@ describe('Home map', () => {
   it("compares favourites over the week and opens a picked day on the map", async () => {
     await renderHome(['peakers-jongno', 'theclimb-gangnam']);
     await screen.findByLabelText('핀 피커스 종로점 12명');
-    fireEvent.click(screen.getByRole('button', { name: '내 암장 한 주' }));
+    fireEvent.click(screen.getByRole('button', { name: '내 암장' }));
     expect(screen.getByRole('region', { name: '피커스 종로점' })).toBeInTheDocument();
     const gangnam = screen.getByRole('region', { name: '더클라임 강남점' });
     fireEvent.click(within(gangnam).getByRole('button', { name: /^24일 토요일, 25명/ }));

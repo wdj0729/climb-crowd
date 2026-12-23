@@ -13,19 +13,10 @@ export function FavoritesWeek(props: {
   gyms: GymWeek[];
   busyThreshold: number;
   onSelect(gymId: string, date: string): void;
-  onPickGyms(): void;
 }) {
-  const pick = (
-    <button type="button" onClick={props.onPickGyms} className="rounded-full border border-black/15 px-3 py-1.5 text-sm dark:border-white/20">
-      암장 고르기
-    </button>
-  );
   if (!props.gyms.length) {
     return (
-      <div className="space-y-3 py-6 text-center">
-        <p className="text-sm opacity-70">자주 가는 암장을 고르면 이번 주를 한눈에 비교할 수 있어요.</p>
-        {pick}
-      </div>
+      <p className="py-6 text-center text-sm opacity-70">자주 가는 암장을 고르면 이번 주를 한눈에 비교할 수 있어요.</p>
     );
   }
   return (
@@ -42,7 +33,6 @@ export function FavoritesWeek(props: {
           <WeekBars buckets={g.buckets} usual={g.usual} busyThreshold={props.busyThreshold} onSelect={(date) => props.onSelect(g.id, date)} />
         </section>
       ))}
-      {pick}
     </div>
   );
 }

@@ -29,8 +29,8 @@ describe('DayDetail', () => {
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
-  it('says when there is nothing that day', () => {
-    render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [], untimed: [] }} />);
-    expect(screen.getByText(/등록된 정모가 없어요/)).toBeInTheDocument();
+  it('shows nothing when there are no meetups that day', () => {
+    const { container } = render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [], untimed: [] }} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
