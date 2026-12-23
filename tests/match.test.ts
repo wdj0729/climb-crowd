@@ -59,7 +59,7 @@ describe('matchGym', () => {
     expect(match({ placeText: '원조민속순대타운', title: '신림하면 순대 먹부림', placeLat: g.lat + 0.0005, placeLon: g.lon })).toBeNull();
   });
 
-  it('prefers an admin alias over coordinates', () => {
+  it('prefers a saved alias over coordinates', () => {
     const g = GYMS.find((x) => x.id === 'theclimb-mullae')!;
     expect(match({ placeText: '문래 클라이밍장', title: '클밍', placeLat: g.lat, placeLon: g.lon }, { [normalize('문래 클라이밍장')]: 'seoulforest-yeongdeungpo' }))
       .toBe('seoulforest-yeongdeungpo');
@@ -117,7 +117,7 @@ describe('matchGym', () => {
     expect(match({ title: '클라이밍 대전 더클라임 문래' })).toBe('theclimb-mullae');
   });
 
-  it('uses an admin keyword anywhere in the text', () => {
+  it('uses a saved keyword anywhere in the text', () => {
     const extra = { '*종숲': 'seoulforest-jongno', '*을담': 'damjang-euljiro' };
     expect(match({ title: '이브에 종숲..?🤔' }, extra)).toBe('seoulforest-jongno');
     expect(match({ placeText: '을담!', title: '낮클' }, extra)).toBe('damjang-euljiro');
@@ -133,7 +133,7 @@ describe('matchGym', () => {
     expect(match({ title: '신종숲 벙' }, { '*종숲': 'seoulforest-jongno', '*신종숲': 'peakers-sinchon' })).toBe('peakers-sinchon');
   });
 
-  it('uses extra aliases added by the admin', () => {
+  it('uses saved aliases', () => {
     expect(match({ placeText: '신촌해변암장', title: 'x' }, { [normalize('신촌해변암장')]: 'peakers-sinchon' })).toBe('peakers-sinchon');
   });
 });
