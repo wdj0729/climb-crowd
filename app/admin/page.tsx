@@ -50,16 +50,25 @@ async function AdminContent({ searchParams }: Pick<PageProps<'/admin'>, 'searchP
       <h1 className="text-xl font-bold">암장을 못 찾은 정모 장소</h1>
       <p className="text-sm opacity-70">
         다가오는 정모 중 암장에 연결되지 않은 장소/제목이에요. 암장을 고르면 별칭으로 저장되고, 같은 이름의 정모가 다시 연결돼요.
+        칸에 줄임말만 남기면(예: 종숲 퇴근클 → 종숲) 그 말이 들어간 정모가 모두 연결돼요.
       </p>
       {rematched && <p className="text-sm font-medium text-[#e4572e]">저장했어요. 정모 {rematched}개가 새로 연결됐어요.</p>}
+      {params.rejected === '1' && <p className="text-sm font-medium text-[#e4572e]">저장하지 못했어요. 원래 문구에 들어 있는 두 글자 이상을 남겨 주세요.</p>}
       <ul className="divide-y divide-black/10 dark:divide-white/15">
         {unmatched.map((u) => (
           <li key={u.text} className="py-2">
             <form action={addAliasAction} className="flex flex-wrap items-center gap-2 text-sm">
-              <input type="hidden" name="alias" value={u.text} />
+              <input type="hidden" name="text" value={u.text} />
               <a href={u.exampleUrl} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate underline-offset-2 hover:underline">
                 {u.text} <span className="opacity-60">({u.count})</span>
               </a>
+              <input
+                name="alias"
+                required
+                defaultValue={u.text}
+                aria-label={`${u.text} 별칭`}
+                className="w-32 rounded border border-black/15 bg-transparent px-2 py-1 dark:border-white/20"
+              />
               <select name="gymId" required defaultValue="" className="max-w-48 rounded border border-black/15 bg-transparent px-1 py-1 dark:border-white/20">
                 <option value="" disabled>암장 선택</option>
                 {gymOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}

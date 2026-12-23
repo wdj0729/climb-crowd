@@ -12,6 +12,8 @@ export interface DayBucket {
   total: number;
   inWindow: WeekMeetup[];
   outOfWindow: WeekMeetup[];
+  /** No set time, so they may or may not fall in the window; kept out of the total. */
+  untimed: WeekMeetup[];
 }
 
 function toMinutes(hhmm: string): number {
@@ -28,9 +30,18 @@ export function inWindow(startsAt: Date, w: TimeWindow): boolean {
   return kstMinutesOfDay(startsAt) >= windowStartMinutes(kstDateKey(startsAt), w);
 }
 
+/** Somoim stores a meetup without a set time as midnight. */
+export function isUntimed(m: Pick<WeekMeetup, 'source' | 'startsAt'>): boolean {
+  return m.source === 'somoim' && kstMinutesOfDay(new Date(m.startsAt)) === 0;
+}
+
+export function headcount(meetups: WeekMeetup[]): number {
+  return meetups.reduce((n, m) => n + m.participants, 0);
+}
+
 export function dayBuckets(meetups: WeekMeetup[], gymId: string, days: string[], w: TimeWindow): DayBucket[] {
   const byDate = new Map<string, DayBucket>(
-    days.map((date) => [date, { date, total: 0, inWindow: [], outOfWindow: [] }]),
+    days.map((date) => [date, { date, total: 0, inWindow: [], outOfWindow: [], untimed: [] }]),
   );
   const sorted = meetups
     .filter((m) => m.gymId === gymId)
@@ -42,6 +53,8 @@ export function dayBuckets(meetups: WeekMeetup[], gymId: string, days: string[],
     if (inWindow(startsAt, w)) {
       bucket.inWindow.push(m);
       bucket.total += m.participants;
+    } else if (isUntimed(m)) {
+      bucket.untimed.push(m);
     } else {
       bucket.outOfWindow.push(m);
     }

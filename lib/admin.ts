@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Db } from './db';
+import { normalize } from './gyms/match';
 import { GYMS } from './gyms/seed';
 import { addAlias, rematchUnmatched } from './store';
 
@@ -21,14 +22,28 @@ export function isAdminSession(adminKey: string | undefined, session: string | u
   return !!adminKey && isAdminKey(adminSession(adminKey), session);
 }
 
+/** One letter would match far too many titles. */
+const MIN_KEYWORD = 2;
+
+/**
+ * Links `alias` to a gym. `text` is the unmatched place or title it was made from: the same text makes a
+ * whole-text alias, a shorter part of it makes a keyword.
+ */
 export async function addAliasWith(
   db: Db,
   adminKey: string | undefined,
   session: string | undefined,
   alias: string,
   gymId: string,
+  text: string = alias,
 ): Promise<{ ok: boolean; rematched: number }> {
-  if (!isAdminSession(adminKey, session) || !alias.trim() || !GYMS.some((g) => g.id === gymId)) return { ok: false, rematched: 0 };
-  await addAlias(db, alias, gymId);
+  const rejected = { ok: false, rematched: 0 };
+  if (!isAdminSession(adminKey, session) || !GYMS.some((g) => g.id === gymId)) return rejected;
+  const part = normalize(alias);
+  const whole = normalize(text);
+  if (!part || !whole.includes(part)) return rejected;
+  const keyword = part !== whole;
+  if (keyword && part.length < MIN_KEYWORD) return rejected;
+  await addAlias(db, alias, gymId, keyword);
   return { ok: true, rematched: await rematchUnmatched(db) };
 }

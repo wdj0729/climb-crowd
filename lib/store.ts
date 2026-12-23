@@ -1,5 +1,5 @@
 import type { Db } from './db';
-import { matchGym, normalize } from './gyms/match';
+import { KEYWORD_MARK, matchGym, normalize } from './gyms/match';
 import { BRANDS, GYMS } from './gyms/seed';
 import type { RawGroup, RawMeetup, Source, WeekMeetup } from './types';
 
@@ -139,10 +139,11 @@ export async function getExtraAliases(db: Db): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((r) => [r.alias, r.gym_id]));
 }
 
-export async function addAlias(db: Db, alias: string, gymId: string): Promise<void> {
+/** A whole-text alias, or with `keyword` one that applies to any text containing it. */
+export async function addAlias(db: Db, alias: string, gymId: string, keyword = false): Promise<void> {
   await db.query(
     `insert into gym_aliases (alias, gym_id) values ($1, $2) on conflict (alias) do update set gym_id = excluded.gym_id`,
-    [normalize(alias), gymId],
+    [(keyword ? KEYWORD_MARK : '') + normalize(alias), gymId],
   );
 }
 

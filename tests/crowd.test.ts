@@ -53,6 +53,22 @@ describe('dayBuckets', () => {
     expect(buckets.find((b) => b.date === '2026-10-24')!.outOfWindow).toEqual([]);
   });
 
+  it('keeps a meetup without a set time apart from the total', () => {
+    const untimed = m('a', '2026-10-28T15:00:00Z', 7); // Thu 00:00 KST
+    const evening = m('a', '2026-10-29T10:00:00Z', 10); // Thu 19:00
+    const daangn: WeekMeetup = { ...m('a', '2026-10-28T15:00:00Z', 4), source: 'daangn' }; // really at midnight
+    const thu = dayBuckets([untimed, evening, daangn], 'a', days, w)[6];
+    expect(thu.untimed.map((x) => x.id)).toEqual([untimed.id]);
+    expect(thu.outOfWindow.map((x) => x.id)).toEqual([daangn.id]);
+    expect(thu.total).toBe(10);
+  });
+
+  it('counts a meetup without a set time when the window is the whole day', () => {
+    const thu = dayBuckets([m('a', '2026-10-28T15:00:00Z', 7)], 'a', days, { ...w, weekdayStart: '00:00' })[6];
+    expect(thu.total).toBe(7);
+    expect(thu.untimed).toEqual([]);
+  });
+
   it('drops meetups outside the given days', () => {
     const buckets = dayBuckets([m('a', '2026-10-30T10:00:00Z', 5)], 'a', days, w);
     expect(buckets.every((b) => b.inWindow.length === 0 && b.outOfWindow.length === 0)).toBe(true);
