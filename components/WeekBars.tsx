@@ -3,18 +3,18 @@ import { isDayOff } from '@/lib/holidays';
 import { dayLabel, weekdayName } from './DayTabs';
 
 function allMeetups(b: DayBucket) {
-  return [...b.inWindow, ...b.untimed, ...b.outOfWindow];
+  return [...b.inWindow, ...b.untimed, ...b.outOfWindow, ...b.over];
 }
 
 const BAR_COLORS: Record<CrowdLevel, string> = {
-  busy: 'bg-[#e4572e]', normal: 'bg-[#f8a03a]', quiet: 'bg-[#3a9d7e]', filling: 'bg-[#f8a03a]', none: '',
+  busy: 'bg-busy', normal: 'bg-normal', quiet: 'bg-quiet', filling: 'bg-normal', none: '',
 };
 
 function describe(b: DayBucket, level: CrowdLevel, usual: number | null): string {
   const parts = [`${Number(b.date.slice(8))}일 ${weekdayName(b.date)}요일`];
   if (b.total > 0) parts.push(`${b.total}명 ${LEVEL_NAMES[level]}`);
   if (b.untimed.length) parts.push(`시간 미정 ${headcount(b.untimed)}명`);
-  if (b.total === 0 && !b.untimed.length) parts.push('이 시간대 정모 인원 없음');
+  if (b.total === 0 && !b.untimed.length) parts.push(b.over.length ? '정모 끝남' : '이 시간대 정모 인원 없음');
   if (usual != null) parts.push(`평소 ${Math.round(usual)}명`);
   if (allMeetups(b).some(isRental)) parts.push('대관 있음');
   return parts.join(', ');
@@ -54,7 +54,7 @@ export function WeekBars(props: {
             {allMeetups(b).some(isRental) && <span className="text-[10px] leading-3 opacity-70">대관</span>}
             {/* A day still filling up is told by its faded bar; the words don't fit here. */}
             {level !== 'none' && level !== 'filling' && (
-              <span className={`text-[11px] leading-4 ${level === 'busy' ? 'font-bold text-[#e4572e]' : ''}`}>{LEVEL_NAMES[level]}</span>
+              <span className={`text-[11px] leading-4 ${level === 'busy' ? 'font-bold text-accent' : ''}`}>{LEVEL_NAMES[level]}</span>
             )}
             <span className={`text-xs tabular-nums ${level === 'busy' ? 'font-bold' : 'opacity-70'}`}>
               {b.total > 0 ? b.total : b.untimed.length ? '?' : '–'}
@@ -68,7 +68,7 @@ export function WeekBars(props: {
                 <span className="absolute inset-x-1 h-0.5 bg-[var(--foreground)] opacity-60" style={{ bottom: height(usual) }} />
               )}
             </span>
-            <span className={`mt-0.5 text-[11px] ${isDayOff(b.date) ? 'text-[#e4572e]' : ''}`}>{dayLabel(b.date, i)}</span>
+            <span className={`mt-0.5 text-[11px] ${isDayOff(b.date) ? 'text-accent' : ''}`}>{dayLabel(b.date, i)}</span>
           </button>
         );
       })}

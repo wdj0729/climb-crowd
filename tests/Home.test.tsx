@@ -27,10 +27,18 @@ async function renderHome(favorites: string[] = []) {
   render(<Home />);
 }
 
+const setTime = (iso: string) => vi.setSystemTime(new Date(iso));
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  setTime('2026-10-23T03:00:00Z'); // 금 12:00
   week = { days: ['2026-10-23'], lastScrapeAt: null, meetups: [] };
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(week))));
   history.replaceState(null, '', '/');
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('Home', () => {
@@ -64,6 +72,17 @@ describe('Home', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
     await renderHome();
     expect(await screen.findByText(/데이터를 불러오지 못했어요/)).toBeInTheDocument();
+  });
+
+  it('loads the week again with 다시 시도', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+    await renderHome();
+    const retry = await screen.findByRole('button', { name: '다시 시도' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(week))));
+    fireEvent.click(retry);
+    expect(await screen.findByRole('tab', { name: /오늘/ })).toBeInTheDocument();
+    expect(screen.queryByText(/데이터를 불러오지 못했어요/)).toBeNull();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
   });
 });
 
@@ -144,6 +163,94 @@ describe('Home map', () => {
     expect(screen.getByText('17:00 · 크루b · 25명 · 소모임')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '더클라임 강남점 즐겨찾기' }));
     expect(screen.getByRole('button', { name: '더클라임 강남점 즐겨찾기' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('Home map: meetups that are over', () => {
+  beforeEach(() => {
+    week = {
+      days: ['2026-10-23', '2026-10-24'], lastScrapeAt: null,
+      meetups: [
+        meetup('a', 'peakers-jongno', '2026-10-23T09:00:00.000Z', 12), // 금 18:00
+        meetup('b', 'theclimb-gangnam', '2026-10-23T11:00:00.000Z', 7), // 금 20:00
+      ],
+    };
+  });
+
+  it('leaves them out of the count and says so', async () => {
+    setTime('2026-10-23T11:10:00Z'); // 20:10
+    await renderHome(['peakers-jongno']);
+    expect(await screen.findByLabelText('핀 더클라임 강남점 7명')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('핀 피커스 종로점 0명'));
+    expect(screen.getByText('오늘 정모 끝남')).toBeInTheDocument();
+    expect(screen.getByText('끝남 · 18:00 · 크루a · 12명 · 소모임')).toBeInTheDocument();
+    expect(screen.getByText('끝난 정모는 빼고 보여줘요')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /토/ }));
+    expect(screen.queryByText('끝난 정모는 빼고 보여줘요')).toBeNull();
+  });
+
+  it("doesn't mention finished meetups that were before the window and never counted", async () => {
+    week.meetups.push(meetup('c', 'theclimb-gangnam', '2026-10-23T03:00:00.000Z', 4)); // 금 12:00
+    setTime('2026-10-23T09:10:00Z'); // 18:10
+    await renderHome();
+    expect(await screen.findByLabelText('핀 피커스 종로점 12명')).toBeInTheDocument();
+    expect(screen.queryByText('끝난 정모는 빼고 보여줘요')).toBeNull();
+  });
+
+  it('says when the whole day is over', async () => {
+    setTime('2026-10-23T14:00:00Z'); // 23:00
+    await renderHome();
+    expect(await screen.findByText('오늘 정모는 모두 끝났어요')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^핀/)).toBeNull();
+  });
+});
+
+describe("Home: the phone's back button", () => {
+  beforeEach(() => {
+    week.meetups = [meetup('a', 'peakers-jongno', '2026-10-23T11:00:00.000Z', 12), meetup('b', 'theclimb-gangnam', '2026-10-23T11:00:00.000Z', 7)];
+  });
+  const back = async () => {
+    const popped = new Promise((r) => window.addEventListener('popstate', r, { once: true }));
+    await act(async () => {
+      history.back();
+      await popped;
+    });
+  };
+
+  it('closes the gym panel, however many gyms were looked at', async () => {
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 12명'));
+    fireEvent.click(screen.getByLabelText('핀 더클라임 강남점 7명'));
+    expect(screen.getByRole('heading', { name: '더클라임 강남점' })).toBeInTheDocument();
+    await back();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(screen.getByTestId('map')).toBeInTheDocument();
+  });
+
+  it('returns from the settings to the gym that was open', async () => {
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 12명'));
+    fireEvent.click(screen.getByRole('button', { name: '설정' }));
+    await back();
+    expect(screen.getByRole('heading', { name: '피커스 종로점' })).toBeInTheDocument();
+  });
+
+  it('leaves nothing to go back to after 닫기', async () => {
+    history.replaceState({ start: true }, '');
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 12명'));
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 2 })).toBeNull());
+    expect(history.state).toEqual({ start: true });
+  });
+
+  it("keeps Next's own fields in the history state", async () => {
+    history.replaceState({ __NA: true }, '');
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 12명'));
+    expect(history.state).toMatchObject({ __NA: true });
+    fireEvent.click(screen.getByRole('button', { name: '설정' }));
+    expect(history.state).toMatchObject({ __NA: true });
   });
 });
 

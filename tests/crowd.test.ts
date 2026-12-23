@@ -168,3 +168,26 @@ describe('crowdLevel', () => {
     expect(level([at('19:00', 10)], 3)).toBe('busy');
   });
 });
+
+describe('dayBuckets: meetups that are over', () => {
+  const day = '2026-10-22'; // 목
+  const w = { weekdayStart: '18:00', weekendStart: '14:00' };
+  const at = (id: string, startsAt: string, source: 'somoim' | 'daangn' = 'somoim'): WeekMeetup => ({
+    id, source, gymId: 'a', title: '정모', groupName: id, startsAt, participants: 5, capacity: null, url: `https://x/${id}`,
+  });
+  const lunch = at('lunch', '2026-10-22T04:00:00Z'); // 13:00
+  const early = at('early', '2026-10-22T09:00:00Z'); // 18:00
+  const late = at('late', '2026-10-22T11:00:00Z'); // 20:00
+  const untimed = at('untimed', '2026-10-21T15:00:00Z');
+  const bucket = (now?: string) => dayBuckets([lunch, early, late, untimed], 'a', [day], w, now ? Date.parse(now) : undefined)[0];
+  const ids = (b: ReturnType<typeof bucket>) => ({ inWindow: b.inWindow.map((x) => x.id), outOfWindow: b.outOfWindow.map((x) => x.id), over: b.over.map((x) => x.id), untimed: b.untimed.map((x) => x.id), total: b.total });
+
+  it('stops counting a meetup two hours after it started', () => {
+    expect(ids(bucket('2026-10-22T10:59:00Z'))).toEqual({ inWindow: ['early', 'late'], outOfWindow: [], over: ['lunch'], untimed: ['untimed'], total: 10 });
+    expect(ids(bucket('2026-10-22T11:00:00Z'))).toEqual({ inWindow: ['late'], outOfWindow: [], over: ['lunch', 'early'], untimed: ['untimed'], total: 5 });
+  });
+
+  it('counts everything when no time is given', () => {
+    expect(ids(bucket())).toEqual({ inWindow: ['early', 'late'], outOfWindow: ['lunch'], over: [], untimed: ['untimed'], total: 10 });
+  });
+});

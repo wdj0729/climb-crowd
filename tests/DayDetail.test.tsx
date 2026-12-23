@@ -17,6 +17,7 @@ describe('DayDetail', () => {
       inWindow: [m({ id: 'a' }), m({ id: 'b', startsAt: '2026-10-28T11:30:00.000Z', groupName: '당근크루', participants: 12, capacity: null, source: 'daangn', url: 'https://www.daangn.com/b' })],
       outOfWindow: [m({ id: 'c', startsAt: '2026-10-28T05:00:00.000Z', groupName: '낮크루', participants: 6, capacity: 8 })],
       untimed: [m({ id: 'd', startsAt: '2026-10-27T15:00:00.000Z', groupName: '미정크루', participants: 3, capacity: null })],
+      over: [m({ id: 'e', startsAt: '2026-10-28T03:00:00.000Z', groupName: '아침크루', participants: 5, capacity: null })],
     };
     render(<DayDetail bucket={bucket} />);
     expect(screen.getByText('19:00 · 크루명 · 10/14명 · 소모임')).toBeInTheDocument();
@@ -24,12 +25,13 @@ describe('DayDetail', () => {
     expect(screen.getByText('시간 미정 · 미정크루 · 3명 · 소모임').closest('[data-dim]')?.getAttribute('data-dim')).toBe('false');
     const dim = screen.getByText('14:00 · 낮크루 · 6/8명 · 소모임').closest('[data-dim]');
     expect(dim?.getAttribute('data-dim')).toBe('true');
+    expect(screen.getByText('끝남 · 12:00 · 아침크루 · 5명 · 소모임').closest('[data-dim]')?.getAttribute('data-dim')).toBe('true');
     const link = screen.getByText('19:00 · 크루명 · 10/14명 · 소모임').closest('a')!;
     expect(link.getAttribute('href')).toBe('https://www.somoim.co.kr/x');
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
-  const dayOf = (...inWindow: WeekMeetup[]): DayBucket => ({ date: '2026-10-28', total: 0, inWindow, outOfWindow: [], untimed: [] });
+  const dayOf = (...inWindow: WeekMeetup[]): DayBucket => ({ date: '2026-10-28', total: 0, inWindow, outOfWindow: [], untimed: [], over: [] });
 
   it('says when crews are there together', () => {
     render(<DayDetail bucket={dayOf(m({ id: 'a' }), m({ id: 'b', startsAt: '2026-10-28T11:30:00.000Z', participants: 12, url: 'https://x/b' }))} />);
@@ -48,7 +50,7 @@ describe('DayDetail', () => {
   });
 
   it('shows nothing when there are no meetups that day', () => {
-    const { container } = render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [], untimed: [] }} />);
+    const { container } = render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [], untimed: [], over: [] }} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
