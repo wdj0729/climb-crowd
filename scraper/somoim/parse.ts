@@ -34,15 +34,16 @@ export function parseSomoimGroup(html: string, groupId: string): { group: RawGro
   if (!heading.length) throw new Error('no 정모 일정 section on the page');
   const cards = heading.next().children('div');
   // The thumbnail is named {groupId}{YYYYMMDDHHmm}s{n}.png in KST; the visible date is relative ("내일").
-  // Hours before 10 have no leading zero: 9:00 is "900".
-  const stamp = new RegExp(`${groupId}(\\d{4})(\\d{2})(\\d{2})(\\d{1,2})(\\d{2})s\\d+\\.png`);
+  // The time is a plain number without leading zeros: 9:00 is "900" and midnight, also used for no set time, is "0".
+  const stamp = new RegExp(`${groupId}(\\d{4})(\\d{2})(\\d{2})(\\d{1,4})s\\d+\\.png`);
 
   const meetups: RawMeetup[] = [];
   cards.each((_, el) => {
     const card = $(el);
     const m = card.find('img').toArray().map((img) => $(img).attr('src') ?? '').map((src) => src.match(stamp)).find(Boolean);
     if (!m) return;
-    const [, y, mo, d, h, mi] = m.map(Number);
+    const [, y, mo, d] = m.map(Number);
+    const time = m[4].padStart(4, '0');
     const counts = card.find('span > span').toArray().map((s) => $(s).text().trim());
     const slash = counts.indexOf('/');
     const participants = slash > 0 ? Number(counts[slash - 1]) : 0;
@@ -50,10 +51,10 @@ export function parseSomoimGroup(html: string, groupId: string): { group: RawGro
     const place = card.find('img[src="/i_location2.svg"]').parent().next('p').text().trim();
     meetups.push({
       source: 'somoim',
-      externalId: `${groupId}:${m[1]}${m[2]}${m[3]}${m[4].padStart(2, '0')}${m[5]}`,
+      externalId: `${groupId}:${m[1]}${m[2]}${m[3]}${time}`,
       groupExternalId: groupId,
       title: card.find('h3').first().text().trim(),
-      startsAt: kstFromParts(y, mo, d, h, mi),
+      startsAt: kstFromParts(y, mo, d, Number(time.slice(0, 2)), Number(time.slice(2))),
       participants: Number.isFinite(participants) ? participants : 0,
       capacity: capacity != null && Number.isFinite(capacity) ? capacity : null,
       placeText: place || null,
