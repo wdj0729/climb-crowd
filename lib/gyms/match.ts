@@ -101,7 +101,7 @@ function mentions(text: string, c: Candidate): boolean {
   if (c.whole) return text === c.text;
   const at = text.indexOf(c.text);
   if (at < 0) return false;
-  // 볼더클라이밍짐 is another gym, not 더클라이밍짐.
+  // 볼더클라이밍 is another gym, not 더클라이밍 (how some crews write 더클라임).
   if (c.text.startsWith('더') && text[at - 1] === '볼') return false;
   return !c.anyBranch || !(STARTS_OUTSIDE.test(text.slice(at + c.text.length)) || ENDS_OUTSIDE.test(text.slice(0, at)));
 }
@@ -117,6 +117,9 @@ function findIn(texts: string[], candidates: Candidate[]): string | null {
 
 // Words that show a meetup is about climbing; a nearby place tag alone isn't enough (central Seoul is dense).
 const CLIMBING_WORDS = /클라이밍|클밍|볼더|암장|암벽|클라임|climb|boulder/;
+
+/** Gyms left out of the list that are within MATCH_RADIUS_M of a listed one, so the place tag alone would mix them up. */
+const UNLISTED_NEIGHBOURS = ['볼더랜드'];
 
 export function matchGym(
   input: { placeText: string | null; title: string; placeLat: number | null; placeLon: number | null },
@@ -143,7 +146,7 @@ export function matchGym(
   const byKeyword = findIn(texts, keywords);
   if (byKeyword) return byKeyword;
 
-  if (input.placeLat != null && input.placeLon != null && texts.some((t) => CLIMBING_WORDS.test(t))) {
+  if (input.placeLat != null && input.placeLon != null && texts.some((t) => CLIMBING_WORDS.test(t)) && !texts.some((t) => UNLISTED_NEIGHBOURS.some((n) => t.includes(n)))) {
     const near = nearestGym(input.placeLat, input.placeLon, gyms);
     if (near) return near;
   }

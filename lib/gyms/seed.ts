@@ -34,7 +34,6 @@ export const BRANDS: Brand[] = [
   { id: 'peakers', name: '피커스', aliases: ['피커스클라이밍', '피커스', 'peakers'] },
   { id: 'sonsangwon', name: '손상원클라이밍짐', aliases: ['손상원클라이밍짐', '손상원클라이밍', '손상원'] },
   { id: 'alle', name: '알레클라이밍', aliases: ['알레클라이밍', '알레클라임', '알레'] },
-  { id: 'monkeys', name: '몽키즈클라이밍', aliases: ['몽키즈클라이밍', '몽키즈'] },
   { id: 'damjang', name: '담장', aliases: ['담장클라이밍', '담장'] },
   { id: 'seoulboulders', name: '서울볼더스', aliases: ['서울볼더스'] },
   { id: 'onflick', name: '온플릭', aliases: ['온플릭클라이밍', '온플릭'] },

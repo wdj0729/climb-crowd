@@ -117,13 +117,13 @@ describe('matchGym', () => {
   });
 
   it("does not take another city's branch for the Seoul gym", () => {
-    expect(match({ placeText: '볼더랜드 수원점', title: '정모' })).toBeNull();
+    expect(match({ placeText: '맥클라이밍 수원점', title: '정모' })).toBeNull();
     expect(match({ title: '부산 그루트 저녁벙' })).toBeNull();
-    expect(match({ placeText: '볼더랜드 서초', title: '정모' })).toBe('볼더랜드');
+    expect(match({ placeText: '맥클라이밍 수유', title: '정모' })).toBe('맥클라이밍');
   });
 
   it('does not take a gym left out of the list for another gym', () => {
-    for (const placeText of ['클라임투게더 수원점', '클라임투게더 삼성', '몽키즈 중계', '투이얼즈 클라임 하우스', '볼더클라이밍짐', '버티고클라이밍짐', '홍대클라이밍']) {
+    for (const placeText of ['클라임투게더 수원점', '클라임투게더 삼성', '몽키즈 중계', '투이얼즈 클라임 하우스', '볼더클라이밍짐', '볼더클라이밍 강남', '버티고클라이밍짐', '홍대클라이밍', '더클라이밍짐']) {
       expect(match({ placeText, title: '정모' })).toBeNull();
     }
   });
@@ -166,6 +166,12 @@ describe('matchGym', () => {
 
   it('keeps a bare brand name on its only Seoul branch', () => {
     expect(match({ placeText: '코알라', title: '정모' })).toBe('koala-sangam');
+  });
+
+  it('does not count a left-out gym next door for the gym beside it', () => {
+    const near = { placeLat: 37.4923, placeLon: 127.0286 }; // 볼더랜드, 89 m from 손상원 강남점
+    expect(match({ placeText: '볼더랜드', title: '저녁 클밍', ...near })).toBeNull();
+    expect(match({ placeText: '강남대로 331', title: '저녁 클밍', ...near })).toBe('sonsangwon-gangnam');
   });
 
   it('still trusts a named Seoul branch next to a city name', () => {
