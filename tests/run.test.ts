@@ -5,7 +5,7 @@ import { daangnSearchUrl } from '@/scraper/daangn/parse';
 import regions from '@/scraper/daangn/regions.json';
 import { BlockedError, type Fetcher } from '@/scraper/http';
 import { runOk, runScrape } from '@/scraper/run';
-import { SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from '@/scraper/somoim/parse';
+import { SOMOIM_AREA_PAGES, SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from '@/scraper/somoim/parse';
 import { fixture } from './helpers/fixture';
 import { testDb } from './helpers/pglite';
 
@@ -131,12 +131,26 @@ describe('runScrape: discovery and failures', () => {
     const d = fakeFetcher({ [DAANGN_GROUP]: fixture('daangn-group-climbing.html') });
     const stats = await runScrape({
       db, somoim: somoim.fetcher, daangn: d.fetcher, now: NOW, log: quiet,
-      daangnSitemapGroups: async () => { throw new Error('HTTP 500'); }, daangnListedGroups: [DAANGN_GROUP, DAANGN_GROUP],
+      daangnSitemapGroups: async () => { throw new Error('HTTP 500'); }, listedGroups: { daangn: [DAANGN_GROUP, DAANGN_GROUP] },
     });
     expect(d.calls.filter((c) => c === DAANGN_GROUP)).toHaveLength(1);
     expect(stats.find((x) => x.source === 'daangn')).toMatchObject({ groupsFound: 1, groupsOk: 1 });
     const ids = (await listWeekMeetups(db, NOW, new Date('2026-11-05T00:00:00Z'))).map((m) => m.id);
     expect(ids).toContain('daangn:306253610');
+  });
+
+  it("visits somoim groups from the area pages and the list that keyword searches don't show", async () => {
+    const { daangn } = fakes();
+    const s = fakeFetcher({
+      [SOMOIM_AREA_PAGES[0]]: `<a href="/${CLIMB}">a</a>`,
+      [`https://www.somoim.co.kr/${CLIMB}`]: fixture('somoim-group-climb.html'),
+      [`https://www.somoim.co.kr/${BOARD}`]: fixture('somoim-group-boardgame.html'),
+    });
+    const stats = await runScrape({
+      db: await testDb(), somoim: s.fetcher, daangn: daangn.fetcher, now: NOW, log: quiet, daangnSitemapGroups: async () => [],
+      listedGroups: { somoim: [`https://www.somoim.co.kr/${BOARD}`] },
+    });
+    expect(stats.find((x) => x.source === 'somoim')).toMatchObject({ searches: SOMOIM_KEYWORDS.length + SOMOIM_AREA_PAGES.length, groupsFound: 2, groupsOk: 2 });
   });
 
   it('revisits known groups that searches no longer list, and clears a group that is gone', async () => {

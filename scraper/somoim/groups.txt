@@ -1,0 +1,25 @@
+# 직접 추가하는 소모임 클라이밍 모임. 한 줄에 링크 하나씩 넣으면 다음 수집부터 방문한다. # 뒤는 메모다.
+# 소모임 검색은 접속한 곳과 가까운 모임부터 50개만 보여줘서, GitHub 서버에서는 서울 크루가 많이 빠진다.
+
+# 2026-12-23 서울 암장 정모가 있는데 앱에 없던 모임
+https://www.somoim.co.kr/e267ecc4-6b3d-4dec-843b-2ea523b087961  # (🎉신규)라이트 클라이밍 크루🧗
+https://www.somoim.co.kr/4bdc7a00-669d-11ee-bad6-0a9b880726bf1  # Canary클라이밍크루
+https://www.somoim.co.kr/4381606c-7149-11ee-a561-0a9c0f14a4191  # [A.R.P] 안산 런앤플레이🌼
+https://www.somoim.co.kr/9e0ffd82-f5e5-11ef-9f9a-0a0dc8d67b891  # 心 (심) 클라이밍
+https://www.somoim.co.kr/c1fb15d2-2e84-11ec-b271-0acbb058eab51  # 다이노 클라이밍 크루
+https://www.somoim.co.kr/8bb41720-fc82-11ee-9db1-0a50f190de831  # 돌파민 클라이밍 크루🧗🏻‍♀️🧗
+https://www.somoim.co.kr/a5822eb1-893d-4180-87bf-985a1e9aa4b81  # 소수정예 “시선” 클라이밍
+https://www.somoim.co.kr/4acf03c3-b5cd-4638-aa71-1dab812dbb2b1  # 스코빌 클라이밍 크루🔥
+https://www.somoim.co.kr/499af0ca-36ac-11ea-a6fe-0ae793f46bf61  # 온더락클라이밍
+https://www.somoim.co.kr/2a31550c-b67c-4dde-b6db-a6ed968117ef1  # 올데이 클라이밍 🧗
+https://www.somoim.co.kr/0ecddca1-18ca-48b8-8570-4af0281dbdfe1  # 클라이밍❣️뛰뛰 크루❣️
+https://www.somoim.co.kr/94c2a512-3c7c-47da-9f35-626404fc333c1  # 홀드락
+https://www.somoim.co.kr/79bc86e2-0061-11ee-bf0f-0a6f0f3b09351  # 🐱아냥 클라이밍 크루
+https://www.somoim.co.kr/b61f64d7-d551-4925-b72c-4728827774df1  # 👑 WEE 클라이밍 크루 👑
+https://www.somoim.co.kr/c48a4d02-c5c1-4f9b-abbe-51b620e175611  # 🔥신생🚨 올라잇 클라이밍 크루
+https://www.somoim.co.kr/6430982c-d6d5-11ee-b236-0aeffe46d1c51  # 🧗🏻‍♀️[🪨돌쟁이 크루🪨]
+https://www.somoim.co.kr/39b9b128-61e5-11ea-81ba-0a02a41a0f5a1  # Rocciatore/클라이밍🧗‍♂️
+https://www.somoim.co.kr/77984be4-b973-11eb-bbce-0ad82640e4931  # 돌고래 클라이밍 크루🐬
+https://www.somoim.co.kr/f9553664-80ae-4824-92ec-2e69bd3f9c641  # 🥔감자크루🧗🏻‍♂️
+https://www.somoim.co.kr/c9c72e72-9a48-4bb7-b3d5-a20516232f871  # 🐶초크몽 클라이밍 크루
+https://www.somoim.co.kr/74009654-c8be-11ef-b138-0a9849a989e51  # 🤘🏻Rock-off 클라이밍 크루

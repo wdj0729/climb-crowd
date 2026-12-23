@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { daangnSearchUrl, parseDaangnGroup, parseDaangnSearch, parseGroupList, parseGroupSitemap, type DaangnRegion } from '@/scraper/daangn/parse';
+import { daangnSearchUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from '@/scraper/daangn/parse';
 import { SEOUL_DISTRICTS } from '@/scraper/somoim/districts';
 import regions from '@/scraper/daangn/regions.json';
 import { fixture } from './helpers/fixture';
@@ -88,27 +87,5 @@ describe('daangn page sanity', () => {
   it('reads a real group without meetups as empty', () => {
     const html = fixture('daangn-group-climbing.html').replace(/"meetups":\[[\s\S]*?"CommunityGroupMeetup"\}\]/, '"meetups":[]');
     expect(parseDaangnGroup(html, GROUP_URL).meetups).toEqual([]);
-  });
-});
-
-describe('daangn group list', () => {
-  it('reads one link per line, skipping notes and blank lines', () => {
-    const { urls, invalid } = parseGroupList(`# 직접 추가한 모임\r\n\n${GROUP_URL}\r\nhttps://www.daangn.com/kr/group/ikrudivyickb/  # 잠실\n`);
-    expect(urls).toEqual([GROUP_URL, 'https://www.daangn.com/kr/group/ikrudivyickb/']);
-    expect(invalid).toEqual([]);
-  });
-
-  it("turns any link into the group's first page, where the meetups are", () => {
-    const { urls } = parseGroupList([`${GROUP_URL}post/`, `${GROUP_URL}?utm_source=share#x`, 'https://daangn.com/kr/group/클라이밍-모임-b7nnwocr7gc5'].join('\n'));
-    expect(urls).toEqual([GROUP_URL, GROUP_URL, GROUP_URL]);
-  });
-
-  it('points out lines that are not group links', () => {
-    const lines = ['클라이밍 모임', 'https://www.daangn.com/kr/search/group/?q=x', 'https://www.daangn.com/kr/group/', 'https://example.com/kr/group/a-b7nnwocr7gc5/', 'https://www.daangn.com/kr/group/%E0-b7nnwocr7gc5/'];
-    expect(parseGroupList(lines.join('\n'))).toEqual({ urls: [], invalid: lines });
-  });
-
-  it('has only group links in the real list', () => {
-    expect(parseGroupList(readFileSync('scraper/daangn/groups.txt', 'utf8')).invalid).toEqual([]);
   });
 });

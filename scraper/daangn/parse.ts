@@ -106,7 +106,7 @@ export function parseGroupSitemap(body: Buffer): string[] {
 const GROUP_ID = /^[a-z0-9]{12}$/;
 
 /** The group's first page for any link to it; the meetups are only there, not on /post/ and the like. */
-function groupPageUrl(link: string): string | null {
+export function daangnGroupUrl(link: string): string | null {
   try {
     const url = new URL(link);
     const [country, kind, slug] = url.pathname.split('/').filter(Boolean);
@@ -116,18 +116,4 @@ function groupPageUrl(link: string): string | null {
   } catch {
     return null; // not a URL, or one with broken escapes
   }
-}
-
-/** Group links added by hand in groups.txt: one per line, with notes after `#`. */
-export function parseGroupList(text: string): { urls: string[]; invalid: string[] } {
-  const urls: string[] = [];
-  const invalid: string[] = [];
-  for (const line of text.split('\n')) {
-    const link = line.replace(/(^|\s)#.*/, '').trim();
-    if (!link) continue;
-    const url = groupPageUrl(link);
-    if (url) urls.push(url);
-    else invalid.push(link);
-  }
-  return { urls, invalid };
 }
