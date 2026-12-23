@@ -29,16 +29,10 @@ let lastViewport: { center: L.LatLng; zoom: number } | null = null;
 /** The gym the map last moved to, so coming back doesn't move it there again. */
 let lastShown: string | null = null;
 
-function pinLevel(p: GymPoint): CrowdLevel | 'early' {
-  if (p.level !== 'none') return p.level;
-  return p.early > 0 && p.untimed === 0 ? 'early' : 'none';
-}
-
 // "0" would read as an empty gym; all we know is that no crew signed up.
 function pinText(p: GymPoint): string {
   if (p.total > 0) return String(p.total);
-  if (p.untimed > 0) return '?';
-  return p.early > 0 ? String(p.early) : '–';
+  return p.untimed > 0 ? '?' : '–';
 }
 
 function pinTitle(p: GymPoint): string {
@@ -51,7 +45,7 @@ function icon(p: GymPoint, selected: boolean, place: PinPlace): L.DivIcon {
   const el = document.createElement('div');
   const pin = document.createElement('span');
   pin.className = 'gym-pin';
-  pin.dataset.level = pinLevel(p);
+  pin.dataset.level = p.level;
   pin.dataset.favorite = String(p.favorite);
   pin.dataset.selected = String(selected);
   pin.textContent = pinText(p);

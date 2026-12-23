@@ -93,6 +93,14 @@ describe('Home navigation', () => {
     expect(renderToString(<Home />)).not.toContain('자주 가는 암장을 고르면');
   });
 
+  it('keeps the time window for the map, where the numbers are read', async () => {
+    await renderHome(['peakers-jongno']);
+    expect(screen.getByText(/개인 이용객은 빠져 있어요/)).toBeInTheDocument();
+    expect(screen.queryByText(/이후 정모 인원/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '지도' }));
+    expect(screen.getByText('평일 18:00 · 주말·공휴일 14:00 이후 정모 인원')).toBeInTheDocument();
+  });
+
   it('says when the week could not be loaded', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
     await renderHome(['peakers-jongno']);
@@ -140,9 +148,16 @@ describe('Home map', () => {
     expect(screen.getByRole('tab', { name: /토/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('pins a gym whose meetups are all before the window', async () => {
-    week.meetups = [meetup('a', 'peakers-jongno', '2026-10-23T04:00:00.000Z', 6)]; // 금 13:00
+  it('leaves out gyms whose meetups are all before the window', async () => {
+    week.meetups.push(meetup('c', 'theclimb-gangnam', '2026-10-23T04:00:00.000Z', 6)); // 금 13:00
     await renderMap();
+    expect(await screen.findByLabelText('핀 피커스 종로점 12명')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/핀 더클라임 강남점/)).toBeNull();
+  });
+
+  it('still tells about early meetups at a starred gym', async () => {
+    week.meetups = [meetup('a', 'peakers-jongno', '2026-10-23T04:00:00.000Z', 6)]; // 금 13:00
+    await renderMap(['peakers-jongno']);
     fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 0명'));
     expect(screen.getByText('이른 시간에만 6명')).toBeInTheDocument();
   });

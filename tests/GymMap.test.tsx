@@ -15,13 +15,14 @@ afterEach(() => {
 });
 
 describe('GymMap', () => {
-  it('tells busy, early-only, untimed and rented gyms apart', () => {
+  it('tells busy, quiet, untimed and rented gyms apart, and counts no early meetups', () => {
     const { container } = show(null);
     const pin = (title: string) => container.querySelector(`[title="${title}"]`)!;
     expect(pin('a 57명 붐빔 · 대관 있음').querySelector('.gym-pin')).toHaveAttribute('data-level', 'busy');
     expect(pin('a 57명 붐빔 · 대관 있음').querySelector('.gym-badge')).toHaveTextContent('대관');
     expect(pin('d 3명 여유').querySelector('.gym-pin')).toHaveAttribute('data-level', 'quiet');
-    expect(pin('b 이른 시간에만 4명').querySelector('.gym-pin')).toHaveAttribute('data-level', 'early');
+    expect(pin('b 이른 시간에만 4명').querySelector('.gym-pin')).toHaveAttribute('data-level', 'none');
+    expect(pin('b 이른 시간에만 4명').querySelector('.gym-pin')).toHaveTextContent('–');
     expect(pin('c 시간 미정 3명').querySelector('.gym-pin')).toHaveTextContent('?');
   });
 

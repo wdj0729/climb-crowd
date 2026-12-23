@@ -130,7 +130,7 @@ export default function Home() {
   // A picked day can drop out of the week when the data is reloaded on a later date.
   const date = (day && week?.days.includes(day) ? day : week?.days[0]) ?? null;
 
-  // Favourites always show on the map; other gyms appear on days a crew meets there.
+  // Favourites always show on the map; other gyms appear on days a crew meets there in the time window.
   const buckets = useMemo(() => {
     if (!week) return new Map<string, DayBucket[]>();
     const ids = new Set([...settings.favorites, ...week.meetups.map((m) => m.gymId)]);
@@ -149,7 +149,7 @@ export default function Home() {
           early: headcount(b?.outOfWindow ?? []), rental: b ? hasRental(b) : false, favorite: settings.favorites.includes(id),
         };
         // The gym being looked at stays, so it can be followed from day to day.
-      }).filter((p) => p.favorite || p.total > 0 || p.untimed > 0 || p.early > 0 || p.id === selectedGym),
+      }).filter((p) => p.favorite || p.total > 0 || p.untimed > 0 || p.id === selectedGym),
     [buckets, date, settings.favorites, settings.busyThreshold, selectedGym],
   );
 
@@ -177,7 +177,6 @@ export default function Home() {
     );
   }
 
-  const windowLabel = `평일 ${settings.weekdayStart} · 주말·공휴일 ${settings.weekendStart} 이후 정모 인원`;
   const status = (
     <p className={`text-xs ${error ? 'text-[#e4572e]' : 'opacity-60'}`}>
       {error ? '데이터를 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : week ? scrapedLabel(week.lastScrapeAt) : '불러오는 중…'}
@@ -194,7 +193,9 @@ export default function Home() {
             </button>
             <h1 className="text-lg font-bold">지도</h1>
           </div>
-          <p className="text-xs opacity-60">{windowLabel}</p>
+          <p className="text-xs opacity-60">
+            {`평일 ${settings.weekdayStart} · 주말·공휴일 ${settings.weekendStart} 이후 정모 인원`}
+          </p>
           {(error || !week) && status}
         </header>
 
@@ -216,10 +217,6 @@ export default function Home() {
               <span>
                 <span className="mr-1 inline-block size-2.5 rounded-full bg-[#3a9d7e]" />
                 여유
-              </span>
-              <span>
-                <span className="mr-1 inline-block size-2.5 rounded-full border-2 border-[#9ca3af] bg-white" />
-                이른 시간만
               </span>
               <span>
                 <span className="mr-1 inline-block size-2.5 rounded-full border-2 border-[#171717]" />
@@ -294,7 +291,6 @@ export default function Home() {
           </nav>
         </div>
         <p className="text-xs opacity-60">소모임·당근 크루 정모 예보예요. 개인 이용객은 빠져 있어요.</p>
-        <p className="text-xs opacity-60">{windowLabel}</p>
         {status}
       </header>
 
