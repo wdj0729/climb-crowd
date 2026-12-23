@@ -104,6 +104,22 @@ describe('matchGym', () => {
     expect(match({ title: '클라이밍 대전 더클라임 문래' })).toBe('theclimb-mullae');
   });
 
+  it('uses an admin keyword anywhere in the text', () => {
+    const extra = { '*종숲': 'seoulforest-jongno', '*을담': 'damjang-euljiro' };
+    expect(match({ title: '이브에 종숲..?🤔' }, extra)).toBe('seoulforest-jongno');
+    expect(match({ placeText: '을담!', title: '낮클' }, extra)).toBe('damjang-euljiro');
+    expect(match({ title: '저녁벙' }, extra)).toBeNull();
+  });
+
+  it('keeps whole-text aliases from matching part of a text', () => {
+    expect(match({ title: '종숲 저녁벙' }, { 종숲: 'seoulforest-jongno' })).toBeNull();
+  });
+
+  it('prefers a spelled-out gym over a keyword, and the longer keyword over the shorter', () => {
+    expect(match({ title: '종숲 말고 더클라임 문래' }, { '*종숲': 'seoulforest-jongno' })).toBe('theclimb-mullae');
+    expect(match({ title: '신종숲 벙' }, { '*종숲': 'seoulforest-jongno', '*신종숲': 'peakers-sinchon' })).toBe('peakers-sinchon');
+  });
+
   it('uses extra aliases added by the admin', () => {
     expect(match({ placeText: '신촌해변암장', title: 'x' }, { [normalize('신촌해변암장')]: 'peakers-sinchon' })).toBe('peakers-sinchon');
   });

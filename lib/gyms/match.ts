@@ -10,6 +10,12 @@ export function normalize(s: string): string {
     .replace(/점$/u, '');
 }
 
+/**
+ * Marks an admin alias that applies wherever it appears in the text (종숲 → 종숲 퇴근클), not only when it is
+ * the whole text. normalize() strips the mark's character, so it can't clash with a whole-text alias.
+ */
+export const KEYWORD_MARK = '*';
+
 interface Candidate {
   text: string;
   gymId: string;
@@ -116,6 +122,14 @@ export function matchGym(
   }
   const byText = findIn(texts, index.primary);
   if (byText) return byText;
+
+  // After full gym names, so a keyword never overrides a meetup that spells out its gym.
+  const keywords = Object.entries(extra)
+    .filter(([alias]) => alias.startsWith(KEYWORD_MARK))
+    .map(([alias, gymId]): Candidate => ({ text: alias.slice(KEYWORD_MARK.length), gymId, anyBranch: false }))
+    .sort((a, b) => b.text.length - a.text.length);
+  const byKeyword = findIn(texts, keywords);
+  if (byKeyword) return byKeyword;
 
   if (input.placeLat != null && input.placeLon != null && texts.some((t) => CLIMBING_WORDS.test(t))) {
     const near = nearestGym(input.placeLat, input.placeLon, gyms);

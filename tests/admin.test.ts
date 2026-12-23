@@ -33,6 +33,21 @@ describe('addAliasWith', () => {
   it('adds the alias and rematches', async () => {
     const db = await seeded();
     expect(await addAliasWith(db, 'secret', adminSession('secret'), '신촌해변암장', 'peakers-sinchon')).toEqual({ ok: true, rematched: 1 });
+    expect(await getExtraAliases(db)).toEqual({ 신촌해변암장: 'peakers-sinchon' });
+  });
+
+  it('makes a keyword from a shorter part of the text', async () => {
+    const db = await seeded();
+    expect(await addAliasWith(db, 'secret', adminSession('secret'), '신촌해변', 'peakers-sinchon', '신촌해변암장')).toEqual({ ok: true, rematched: 1 });
+    expect(await getExtraAliases(db)).toEqual({ '*신촌해변': 'peakers-sinchon' });
+  });
+
+  it('rejects a keyword that is too short or not in the text', async () => {
+    const db = await seeded();
+    for (const alias of ['신', '강남해변', '!!']) {
+      expect(await addAliasWith(db, 'secret', adminSession('secret'), alias, 'peakers-sinchon', '신촌해변암장')).toEqual({ ok: false, rematched: 0 });
+    }
+    expect(await getExtraAliases(db)).toEqual({});
   });
 });
 

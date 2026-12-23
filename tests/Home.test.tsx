@@ -111,6 +111,14 @@ describe('Home forecast wording', () => {
     expect(screen.getByText('평소 금요일 정모 평균 5명 · 평소보다 많아요')).toBeInTheDocument();
   });
 
+  it('shows a gym whose only meetup has no set time', async () => {
+    week.meetups = [meetup('a', 'peakers-jongno', '2026-10-22T15:00:00.000Z', 5)]; // 금 00:00
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 0명'));
+    expect(screen.getByText('시간 미정 5명')).toBeInTheDocument();
+    expect(screen.getByText('시간 미정 · 크루a · 5명 · 소모임')).toBeInTheDocument();
+  });
+
   it('does not call a gym without meetups empty', async () => {
     await renderHome(['peakers-jongno']);
     fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 0명'));

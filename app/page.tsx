@@ -7,7 +7,7 @@ import { DayTabs, weekdayName } from '@/components/DayTabs';
 import { GymPicker } from '@/components/GymPicker';
 import type { GymPoint } from '@/components/GymMap';
 import { SettingsPanel } from '@/components/SettingsPanel';
-import { dayBuckets, type DayBucket } from '@/lib/crowd';
+import { dayBuckets, headcount, type DayBucket } from '@/lib/crowd';
 import { GYMS } from '@/lib/gyms/seed';
 import { kstDateKey, kstMinutesOfDay } from '@/lib/time';
 import type { WeekResponse } from '@/lib/types';
@@ -27,7 +27,9 @@ const gymById = new Map(GYMS.map((g) => [g.id, g]));
 
 /** Never a bare "0명" for a day without crews: that would read as an empty gym. */
 function totalLabel(total: number, bucket: DayBucket | undefined): string {
-  if (total > 0 || bucket?.inWindow.length) return `${total}명`;
+  const untimed = bucket?.untimed.length ? `시간 미정 ${headcount(bucket.untimed)}명` : '';
+  if (total > 0 || bucket?.inWindow.length) return untimed ? `${total}명 + ${untimed}` : `${total}명`;
+  if (untimed) return untimed;
   return bucket?.outOfWindow.length ? '이 시간대 정모 없음' : '등록된 정모 없음';
 }
 
@@ -131,8 +133,12 @@ export default function Home() {
     () =>
       [...buckets].map(([id, bs]) => {
         const g = gymById.get(id)!;
-        return { id, name: g.name, lat: g.lat, lon: g.lon, total: bs.find((b) => b.date === date)?.total ?? 0, favorite: settings.favorites.includes(id) };
-      }).filter((p) => p.favorite || p.total > 0),
+        const b = bs.find((x) => x.date === date);
+        return {
+          id, name: g.name, lat: g.lat, lon: g.lon, total: b?.total ?? 0, untimed: headcount(b?.untimed ?? []),
+          favorite: settings.favorites.includes(id),
+        };
+      }).filter((p) => p.favorite || p.total > 0 || p.untimed > 0),
     [buckets, date, settings.favorites],
   );
 

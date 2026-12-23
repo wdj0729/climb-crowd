@@ -23,8 +23,9 @@ export async function signInAction(formData: FormData) {
 export async function addAliasAction(formData: FormData) {
   const session = (await cookies()).get(ADMIN_COOKIE)?.value;
   const alias = String(formData.get('alias') ?? '');
+  const text = String(formData.get('text') ?? '');
   const gymId = String(formData.get('gymId') ?? '');
-  const result = await addAliasWith(neonDb(process.env.DATABASE_URL!), process.env.ADMIN_KEY, session, alias, gymId);
-  if (!result.ok) throw new Error('alias was not added');
+  const result = await addAliasWith(neonDb(process.env.DATABASE_URL!), process.env.ADMIN_KEY, session, alias, gymId, text);
+  if (!result.ok) redirect('/admin?rejected=1');
   redirect(`/admin?rematched=${result.rematched}`);
 }

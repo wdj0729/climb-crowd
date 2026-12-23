@@ -16,10 +16,12 @@ describe('DayDetail', () => {
       date: '2026-10-28', total: 22,
       inWindow: [m({ id: 'a' }), m({ id: 'b', startsAt: '2026-10-28T11:30:00.000Z', groupName: '당근크루', participants: 12, capacity: null, source: 'daangn', url: 'https://www.daangn.com/b' })],
       outOfWindow: [m({ id: 'c', startsAt: '2026-10-28T05:00:00.000Z', groupName: '낮크루', participants: 6, capacity: 8 })],
+      untimed: [m({ id: 'd', startsAt: '2026-10-27T15:00:00.000Z', groupName: '미정크루', participants: 3, capacity: null })],
     };
     render(<DayDetail bucket={bucket} />);
     expect(screen.getByText('19:00 · 크루명 · 10/14명 · 소모임')).toBeInTheDocument();
     expect(screen.getByText('20:30 · 당근크루 · 12명 · 당근')).toBeInTheDocument();
+    expect(screen.getByText('시간 미정 · 미정크루 · 3명 · 소모임').closest('[data-dim]')?.getAttribute('data-dim')).toBe('false');
     const dim = screen.getByText('14:00 · 낮크루 · 6/8명 · 소모임').closest('[data-dim]');
     expect(dim?.getAttribute('data-dim')).toBe('true');
     const link = screen.getByText('19:00 · 크루명 · 10/14명 · 소모임').closest('a')!;
@@ -28,7 +30,7 @@ describe('DayDetail', () => {
   });
 
   it('says when there is nothing that day', () => {
-    render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [] }} />);
+    render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [], untimed: [] }} />);
     expect(screen.getByText(/등록된 정모가 없어요/)).toBeInTheDocument();
   });
 });

@@ -10,6 +10,8 @@ export interface GymPoint {
   lat: number;
   lon: number;
   total: number;
+  /** Headcount of meetups without a set time, not part of the total. */
+  untimed: number;
   favorite: boolean;
 }
 
@@ -26,7 +28,7 @@ function icon(p: GymPoint, busyThreshold: number, selected: boolean): L.DivIcon 
   el.dataset.favorite = String(p.favorite);
   el.dataset.selected = String(selected);
   // "0" would read as an empty gym; all we know is that no crew signed up.
-  el.textContent = p.total > 0 ? String(p.total) : '–';
+  el.textContent = p.total > 0 ? String(p.total) : p.untimed > 0 ? '?' : '–';
   return L.divIcon({ html: el, className: '', iconSize: [34, 34], iconAnchor: [17, 17] });
 }
 
@@ -71,7 +73,7 @@ export default function GymMap(props: {
       const selected = p.id === props.selectedId;
       L.marker([p.lat, p.lon], {
         icon: icon(p, props.busyThreshold, selected),
-        title: p.total > 0 ? `${p.name} ${p.total}명` : `${p.name} 정모 인원 없음`,
+        title: p.total > 0 ? `${p.name} ${p.total}명` : p.untimed > 0 ? `${p.name} 시간 미정 ${p.untimed}명` : `${p.name} 정모 인원 없음`,
         zIndexOffset: selected ? 10000 : p.total * 10,
       })
         .on('click', () => onSelect.current(p.id))
