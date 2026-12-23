@@ -35,6 +35,16 @@ export function isUntimed(m: Pick<WeekMeetup, 'source' | 'startsAt'>): boolean {
   return m.source === 'somoim' && kstMinutesOfDay(new Date(m.startsAt)) === 0;
 }
 
+/** The gym (or part of it) is rented out, so it may not be open to others. */
+export function isRental(m: Pick<WeekMeetup, 'title'>): boolean {
+  return /대관(?!령)/.test(m.title);
+}
+
+/** Crews post and fill meetups a few days ahead, so counts from the fourth day on are still growing. */
+export function isStillFilling(dayIndex: number): boolean {
+  return dayIndex >= 3;
+}
+
 export function headcount(meetups: WeekMeetup[]): number {
   return meetups.reduce((n, m) => n + m.participants, 0);
 }

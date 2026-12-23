@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UsualPattern } from '@/lib/types';
 
@@ -87,6 +87,51 @@ describe('Home map', () => {
     fireEvent.click(screen.getByRole('tab', { name: /토/ }));
     expect(screen.getByLabelText('핀 피커스 종로점 0명')).toBeInTheDocument();
     expect(screen.getByLabelText('핀 더클라임 강남점 25명')).toBeInTheDocument();
+  });
+
+  it('keeps the gym being looked at when the day changes', async () => {
+    await renderHome();
+    fireEvent.click(await screen.findByRole('tab', { name: /토/ }));
+    fireEvent.click(screen.getByLabelText('핀 더클라임 강남점 25명'));
+    fireEvent.click(screen.getByRole('tab', { name: /오늘/ }));
+    expect(screen.getByRole('heading', { name: '더클라임 강남점' })).toBeInTheDocument();
+    expect(screen.getByText('등록된 정모 없음')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^24일 토요일, 25명/ })); // the bar in its week
+    expect(screen.getByRole('tab', { name: /토/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('pins a gym whose meetups are all before the window', async () => {
+    week.meetups = [meetup('a', 'peakers-jongno', '2026-10-23T04:00:00.000Z', 6)]; // 금 13:00
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 0명'));
+    expect(screen.getByText('이른 시간에만 6명')).toBeInTheDocument();
+  });
+
+  it('warns that a rented gym may be closed', async () => {
+    week.meetups = [{ ...meetup('a', 'peakers-jongno', '2026-10-23T11:00:00.000Z', 50), title: '연말 대관 행사' }];
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 50명'));
+    expect(screen.getByText(/대관 일정이 있어요/)).toBeInTheDocument();
+  });
+
+  it('says later days are still filling up', async () => {
+    week.days = ['2026-10-23', '2026-10-24', '2026-10-25', '2026-10-26'];
+    await renderHome();
+    await screen.findByRole('tab', { name: /월/ });
+    expect(screen.queryByText(/신청이 모이는 중/)).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /월/ }));
+    expect(screen.getByText(/신청이 모이는 중/)).toBeInTheDocument();
+  });
+
+  it("compares favourites over the week and opens a picked day on the map", async () => {
+    await renderHome(['peakers-jongno', 'theclimb-gangnam']);
+    await screen.findByLabelText('핀 피커스 종로점 12명');
+    fireEvent.click(screen.getByRole('button', { name: '내 암장 한 주' }));
+    expect(screen.getByRole('region', { name: '피커스 종로점' })).toBeInTheDocument();
+    const gangnam = screen.getByRole('region', { name: '더클라임 강남점' });
+    fireEvent.click(within(gangnam).getByRole('button', { name: /^24일 토요일, 25명/ }));
+    expect(await screen.findByRole('tab', { name: /토/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: '더클라임 강남점' })).toBeInTheDocument();
   });
 
   it("shows a tapped gym's meetups for the chosen day and can star it", async () => {

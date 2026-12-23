@@ -1,4 +1,4 @@
-import { isUntimed, type DayBucket } from '@/lib/crowd';
+import { isRental, isUntimed, type DayBucket } from '@/lib/crowd';
 import { kstMinutesOfDay } from '@/lib/time';
 import type { WeekMeetup } from '@/lib/types';
 
@@ -15,7 +15,10 @@ function Row({ m, dim }: { m: WeekMeetup; dim: boolean }) {
     <li data-dim={dim} className={dim ? 'opacity-45' : ''}>
       <a href={m.url} target="_blank" rel="noreferrer" className="block rounded-lg px-2 py-1.5 hover:bg-black/5 dark:hover:bg-white/10">
         <span className="block text-sm font-medium">{`${isUntimed(m) ? '시간 미정' : hhmm(m.startsAt)} · ${m.groupName || m.title} · ${headcount} · ${SOURCE_LABEL[m.source]}`}</span>
-        <span className="block truncate text-xs opacity-60">{m.title}</span>
+        <span className="block truncate text-xs opacity-60">
+          {isRental(m) && <span className="mr-1 rounded border border-current px-1">대관</span>}
+          {m.title}
+        </span>
       </a>
     </li>
   );

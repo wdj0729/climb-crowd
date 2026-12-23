@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { normalize } from '@/lib/gyms/match';
+import { searchGyms } from '@/lib/gyms/search';
 import { GYMS, type Gym } from '@/lib/gyms/seed';
 
 const MAX_RESULTS = 30;
@@ -19,9 +19,9 @@ const FEATURED = ORDERED.filter((g) => rank(g) < FEATURED_BRANDS.length);
 
 export function GymPicker(props: { favorites: string[]; onToggle(gymId: string): void }) {
   const [query, setQuery] = useState('');
-  const q = normalize(query);
-  const results = q
-    ? ORDERED.filter((g) => normalize(`${g.name} ${g.address}`).includes(q)).slice(0, MAX_RESULTS)
+  const searching = query.trim() !== '';
+  const results = searching
+    ? searchGyms(ORDERED, query).slice(0, MAX_RESULTS)
     : [...ORDERED.filter((g) => props.favorites.includes(g.id) && rank(g) === FEATURED_BRANDS.length), ...FEATURED];
   return (
     <div className="space-y-2">
@@ -29,9 +29,12 @@ export function GymPicker(props: { favorites: string[]; onToggle(gymId: string):
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="암장 이름이나 동네 (예: 종로, 더클라임)"
+        placeholder="암장 이름이나 동네 (예: 종로, 더클 강남)"
         className="w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 dark:border-white/20"
       />
+      {searching && results.length === 0 && (
+        <p role="status" className="px-2 py-3 text-sm opacity-70">찾는 암장이 없어요. 지점이나 동네 이름으로 다시 찾아 보세요. 서울 암장만 있어요.</p>
+      )}
       <ul className="space-y-1">
         {results.map((g) => {
           const on = props.favorites.includes(g.id);

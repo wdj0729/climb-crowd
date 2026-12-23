@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayBuckets, inWindow } from '@/lib/crowd';
+import { dayBuckets, inWindow, isRental } from '@/lib/crowd';
 import type { WeekMeetup } from '@/lib/types';
 
 const w = { weekdayStart: '18:00', weekendStart: '14:00' };
@@ -25,6 +25,14 @@ describe('inWindow', () => {
 
   it('uses the weekend start on public holidays', () => {
     expect(inWindow(new Date('2026-12-25T05:00:00Z'), w)).toBe(true); // Fri 14:00 KST, 성탄절
+  });
+});
+
+describe('isRental', () => {
+  it('spots a rented gym in the title', () => {
+    expect(isRental({ title: '연말 대관 행사' })).toBe(true);
+    expect(isRental({ title: '대관령 볼더링' })).toBe(false);
+    expect(isRental({ title: '토요일 정모' })).toBe(false);
   });
 });
 
