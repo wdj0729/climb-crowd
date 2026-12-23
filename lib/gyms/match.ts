@@ -34,7 +34,7 @@ interface Index {
   primary: Candidate[];
   /** Bare aliases of brands that have exactly one branch. */
   soloBrand: Candidate[];
-  /** Short gym names, only trusted in the place field. */
+  /** Short gym names and ambiguous brand names, only trusted in the place field. */
   place: Candidate[];
 }
 
@@ -53,14 +53,16 @@ function buildIndex(gyms: Gym[], brands: Brand[]): Index {
     for (const alias of g.placeAliases) place.push({ text: normalize(alias), gymId: g.id, anyBranch });
     const brand = g.brandId ? brandById.get(g.brandId) : undefined;
     const brandAliases = brand ? brand.aliases.map(normalize) : [];
+    const ambiguousAliases = brand?.ambiguousAliases?.map(normalize) ?? [];
     for (const alias of g.extraAliases) primary.push({ text: normalize(alias), gymId: g.id, anyBranch });
     for (const branch of g.branchAliases.map(normalize)) {
-      for (const b of brandAliases) {
+      for (const b of [...brandAliases, ...ambiguousAliases]) {
         primary.push({ text: b + branch, gymId: g.id, anyBranch: false }, { text: branch + b, gymId: g.id, anyBranch: false });
       }
     }
     if (brand && branchCount.get(brand.id) === 1) {
       for (const b of brandAliases) soloBrand.push({ text: b, gymId: g.id, anyBranch: true });
+      for (const b of ambiguousAliases) place.push({ text: b, gymId: g.id, anyBranch: true });
     }
   }
   const longestFirst = (a: Candidate, b: Candidate) => b.text.length - a.text.length;

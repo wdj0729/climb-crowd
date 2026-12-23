@@ -73,6 +73,19 @@ describe('matchGym', () => {
     expect(match({ title: '그루트 저녁벙' })).toBe('groot-seongsu');
   });
 
+  it('does not take a climbing term or a clothing brand in a title for the gym of that name', () => {
+    expect(match({ title: '레드포인트 도전하는 날' })).toBeNull();
+    expect(match({ title: '블랙야크 100대 명산' })).toBeNull();
+  });
+
+  it('still matches those gyms by their full name, or by the short one as the place', () => {
+    expect(match({ title: '레드포인트클라이밍 저녁벙' })).toBe('redpoint');
+    expect(match({ placeText: '레드포인트', title: '저녁벙' })).toBe('redpoint');
+    expect(match({ title: '야크돔 정모' })).toBe('blackyak-yakdome');
+    expect(match({ title: '블랙야크 야크돔' })).toBe('blackyak-yakdome');
+    expect(match({ placeText: '블랙야크', title: '저녁벙' })).toBe('blackyak-yakdome');
+  });
+
   it('matches an unbranded gym by its name', () => {
     expect(match({ placeText: '버티고클라이밍짐', title: '정모' })).toBe('버티고클라이밍짐');
   });

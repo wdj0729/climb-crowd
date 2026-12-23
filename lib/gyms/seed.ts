@@ -4,6 +4,8 @@ export interface Brand {
   id: string;
   name: string;
   aliases: string[];
+  /** Names that mean something else too (레드포인트 is a way to climb a route), so a title alone doesn't tell the gym. */
+  ambiguousAliases?: string[];
 }
 
 export interface Gym {
@@ -33,10 +35,10 @@ export const BRANDS: Brand[] = [
   { id: 'damjang', name: '담장', aliases: ['담장클라이밍', '담장'] },
   { id: 'seoulboulders', name: '서울볼더스', aliases: ['서울볼더스'] },
   { id: 'onflick', name: '온플릭', aliases: ['온플릭클라이밍', '온플릭'] },
-  { id: 'blackyak', name: '블랙야크', aliases: ['블랙야크', '야크돔'] },
+  { id: 'blackyak', name: '블랙야크', aliases: ['야크돔'], ambiguousAliases: ['블랙야크'] },
   { id: 'twoyears', name: '투이얼즈 클라임 하우스', aliases: ['투이얼즈클라임하우스', '투이얼즈'] },
   { id: 'stonz', name: '스톤즈', aliases: ['스톤즈클라이밍', '스톤즈'] },
-  { id: 'redpoint', name: '레드포인트클라이밍', aliases: ['레드포인트클라이밍', '레드포인트'] },
+  { id: 'redpoint', name: '레드포인트클라이밍', aliases: ['레드포인트클라이밍'], ambiguousAliases: ['레드포인트'] },
   { id: 'boulderlife', name: '볼더생활', aliases: ['볼더생활'] },
   { id: 'koala', name: '코알라', aliases: ['코알라클라이밍짐', '코알라클라이밍', '코알라'] },
   { id: 'groot', name: '그루트', aliases: ['그루트클라이밍', '그루트'] },
