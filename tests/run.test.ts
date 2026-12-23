@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Db } from '@/lib/db';
 import { countFutureMeetups, listWeekMeetups, syncGroupMeetups, upsertGroup } from '@/lib/store';
 import { daangnSearchUrl } from '@/scraper/daangn/parse';
-import regions from '@/scraper/daangn/regions.json';
+import gyeonggiRegions from '@/scraper/daangn/gyeonggi-regions.json';
+import seoulRegions from '@/scraper/daangn/regions.json';
 import { BlockedError, type Fetcher } from '@/scraper/http';
 import { runOk, runScrape } from '@/scraper/run';
 import { SOMOIM_AREA_PAGES, SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from '@/scraper/somoim/parse';
@@ -19,6 +20,8 @@ const somoimSearch = `<a href="/${CLIMB}">a</a><a href="/${BOARD}">b</a><a href=
 const daangnSearch = `<script type="application/ld+json">${JSON.stringify({
   '@type': 'ItemList', itemListElement: [{ '@type': 'ListItem', url: DAANGN_GROUP, name: '클라이밍 모임' }],
 })}</script>`;
+
+const regions = [...seoulRegions, ...gyeonggiRegions];
 
 function fakeFetcher(pages: Record<string, string | Error>, fallback = '<html></html>') {
   const calls: string[] = [];
@@ -64,6 +67,13 @@ describe('runScrape', () => {
     expect(somoim.calls).toContain(`https://www.somoim.co.kr/${CLIMB}`);
     expect(daangn.calls).toContain(DAANGN_GROUP);
     expect(somoim.calls.filter((c) => c.includes('/groups/search/'))).toHaveLength(SOMOIM_KEYWORDS.length);
+  });
+
+  it('searches daangn in Seoul first, then in Gyeonggi', async () => {
+    const db = await testDb();
+    const { somoim, daangn } = fakes();
+    await runScrape({ db, somoim: somoim.fetcher, daangn: daangn.fetcher, now: NOW, log: quiet, daangnSitemapGroups: async () => [] });
+    expect(daangn.calls.filter((c) => c.includes('/search/group/'))).toEqual(regions.map(daangnSearchUrl));
   });
 
   it('stores matched and unmatched meetups and keeps going past a broken group', async () => {

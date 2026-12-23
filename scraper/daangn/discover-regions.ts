@@ -2,6 +2,8 @@
 // Daangn numbers each district right before its administrative neighbourhoods (종로구 2, its dongs 3–19,
 // 중구 20, …), and a district's search page lists those neighbourhoods as "nearbyRegions". So we start at
 // 종로구 and jump to (largest neighbourhood id + 1) until every district is found.
+// gyeonggi-regions.json is kept by hand and isn't touched: its ids follow the same numbering (분당구 1334,
+// 분당동 1335, …), and a district there is written with its city, as in "성남시-분당구".
 // Run with `pnpm tsx scraper/daangn/discover-regions.ts`.
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';

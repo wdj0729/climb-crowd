@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { daangnSearchUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from '@/scraper/daangn/parse';
 import { SEOUL_DISTRICTS } from '@/scraper/somoim/districts';
+import gyeonggiRegions from '@/scraper/daangn/gyeonggi-regions.json';
 import regions from '@/scraper/daangn/regions.json';
 import { fixture } from './helpers/fixture';
 
@@ -62,6 +63,34 @@ describe('Seoul region ids', () => {
     expect(list).toEqual(expect.arrayContaining([
       { name: '강남구', id: 381 }, { name: '서초구', id: 362 }, { name: '관악구', id: 340 }, { name: '강서구', id: 257 },
     ]));
+  });
+});
+
+describe('Gyeonggi region ids', () => {
+  const list = gyeonggiRegions as DaangnRegion[];
+
+  it('covers every district of the cities from Ilsan down to Suwon', () => {
+    expect(list.map((r) => r.name)).toEqual([
+      '고양시-덕양구', '고양시-일산동구', '고양시-일산서구',
+      '부천시-원미구', '부천시-소사구', '부천시-오정구',
+      '안양시-만안구', '안양시-동안구',
+      '군포시',
+      '성남시-수정구', '성남시-중원구', '성남시-분당구',
+      '용인시-처인구', '용인시-기흥구', '용인시-수지구',
+      '수원시-장안구', '수원시-권선구', '수원시-팔달구', '수원시-영통구',
+    ]);
+  });
+
+  it('has known ids', () => {
+    expect(list).toEqual(expect.arrayContaining([
+      { name: '고양시-일산동구', id: 1549 }, { name: '안양시-동안구', id: 1389 }, { name: '수원시-영통구', id: 1293 },
+      { name: '수원시-권선구', id: 1270 }, { name: '용인시-수지구', id: 1688 },
+    ]));
+  });
+
+  it('shares no id with another region', () => {
+    const ids = [...(regions as DaangnRegion[]), ...list].map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 

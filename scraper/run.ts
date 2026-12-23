@@ -9,7 +9,8 @@ import {
 } from '@/lib/store';
 import type { RawGroup, RawMeetup, Source } from '@/lib/types';
 import { daangnGroupUrl, daangnSearchUrl, groupIdFromUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from './daangn/parse';
-import regions from './daangn/regions.json';
+import gyeonggiRegions from './daangn/gyeonggi-regions.json';
+import seoulRegions from './daangn/regions.json';
 import { parseGroupList } from './group-list';
 import { BlockedError, BROWSER_UA, createFetcher, type Fetcher } from './http';
 import { isDue } from './schedule';
@@ -59,6 +60,9 @@ const MIN_MEETUPS_TO_JUDGE = 10;
 const MIN_GROUPS_SHARE = 0.5;
 const MIN_GROUPS_TO_JUDGE = 10;
 const USUAL_GROUPS_DAYS = 14;
+
+// Seoul comes first, so a bot check partway through costs the Gyeonggi searches rather than Seoul's.
+const DAANGN_REGIONS: DaangnRegion[] = [...seoulRegions, ...gyeonggiRegions];
 
 interface SourcePlan {
   source: Source;
@@ -204,7 +208,7 @@ export async function runScrape(deps: Deps): Promise<ScrapeStats[]> {
   const daangn: SourcePlan = {
     source: 'daangn',
     fetcher: deps.daangn,
-    searches: (regions as DaangnRegion[]).map((r) => ({
+    searches: DAANGN_REGIONS.map((r) => ({
       url: daangnSearchUrl(r),
       groups: (html) => parseDaangnSearch(html).map((g) => g.url),
     })),
