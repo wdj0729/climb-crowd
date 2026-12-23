@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordRun, syncGroupMeetups, upsertGroup, type StoredMeetup } from '@/lib/store';
+import { recordRun, upsertGroup, upsertMeetups, type StoredMeetup } from '@/lib/store';
 import { getWeek } from '@/lib/week';
 import { testDb } from './helpers/pglite';
 
@@ -12,7 +12,7 @@ describe('getWeek', () => {
   it('returns seven KST days from today and only their meetups', async () => {
     const db = await testDb();
     await upsertGroup(db, { source: 'daangn', externalId: 'g', name: 'G', url: 'u' });
-    await syncGroupMeetups(db, 'daangn', 'g', [
+    await upsertMeetups(db, 'g', [
       at('2026-10-22T14:59:00Z', 'before'), // 10/22 23:59 KST
       at('2026-10-22T15:00:00Z', 'first'), // 10/23 00:00 KST
       at('2026-10-29T14:59:00Z', 'last'), // 10/29 23:59 KST
@@ -35,7 +35,7 @@ describe('getWeek', () => {
     const db = await testDb();
     const first = new Date('2026-10-01T03:00:00Z'); // Thu
     await recordRun(db, { startedAt: first, finishedAt: first, ok: true, stats: {} });
-    await syncGroupMeetups(db, 'daangn', 'g', [
+    await upsertMeetups(db, 'g', [
       at('2026-10-01T10:00:00Z', 'first day'),
       at('2026-10-08T10:00:00Z', 'thu 19:00'),
       at('2026-10-15T10:00:00Z', 'thu 19:00 again'),

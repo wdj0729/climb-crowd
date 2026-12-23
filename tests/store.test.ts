@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { migrate, type Db } from '@/lib/db';
 import {
-  firstSuccessfulRunAt, getExtraAliases, lastRunStarts, lastSuccessfulRunAt, listWeekMeetups,
-  listGroupsWithFutureMeetups, listKnownGroups, listPastMeetups, recordRun, rematchUnmatched, syncGroupMeetups, upsertGroup, usualGroupCounts,
+  deleteMeetups, findVanished, firstSuccessfulRunAt, getExtraAliases, lastRunStarts, lastSuccessfulRunAt, listWeekMeetups,
+  listGroupsWithFutureMeetups, listKnownGroups, listPastMeetups, recordRun, rematchUnmatched, upsertGroup, upsertMeetups, usualGroupCounts,
   type StoredMeetup,
 } from '@/lib/store';
 import { testDb } from './helpers/pglite';
@@ -32,8 +32,8 @@ describe('store', () => {
   });
 
   it('updates participants on re-sync', async () => {
-    await syncGroupMeetups(db, 'somoim', 'g1', [meetup()], NOW);
-    await syncGroupMeetups(db, 'somoim', 'g1', [meetup({ participants: 7 })], NOW);
+    await upsertMeetups(db, 'g1', [meetup()], NOW);
+    await upsertMeetups(db, 'g1', [meetup({ participants: 7 })], NOW);
     const week = await listWeekMeetups(db, FROM, TO);
     expect(week).toEqual([{
       id: 'somoim:g1:202610241400', source: 'somoim', gymId: 'climbingpark-jongno', title: '클팍 종로', groupName: '무라사키',
@@ -42,7 +42,7 @@ describe('store', () => {
   });
 
   it('keeps unmatched meetups out of the week', async () => {
-    await syncGroupMeetups(db, 'somoim', 'g1', [
+    await upsertMeetups(db, 'g1', [
       meetup({ externalId: 'a', gymId: null, placeText: '신촌해변암장' }),
       meetup({ externalId: 'c', gymId: null, placeText: null, title: '번개' }),
     ], NOW);
@@ -51,18 +51,19 @@ describe('store', () => {
 
   it('removes future meetups that vanished from a group, and only those', async () => {
     const past = meetup({ externalId: 'past', startsAt: new Date('2026-10-20T10:00:00Z') });
-    await syncGroupMeetups(db, 'somoim', 'g1', [meetup({ externalId: 'A' }), meetup({ externalId: 'B' }), past], NOW);
-    await syncGroupMeetups(db, 'somoim', 'h1', [meetup({ externalId: 'H', groupExternalId: 'h1' })], NOW);
+    await upsertMeetups(db, 'g1', [meetup({ externalId: 'A' }), meetup({ externalId: 'B' }), past], NOW);
+    await upsertMeetups(db, 'h1', [meetup({ externalId: 'H', groupExternalId: 'h1' })], NOW);
 
-    const res = await syncGroupMeetups(db, 'somoim', 'g1', [meetup({ externalId: 'A' })], NOW);
+    const vanished = await findVanished(db, 'somoim', 'g1', ['A'], NOW);
+    await deleteMeetups(db, 'somoim', vanished);
 
-    expect(res).toEqual({ upserted: 1, removed: 1 });
+    expect(vanished).toEqual(['B']);
     const ids = (await listWeekMeetups(db, new Date('2026-10-01T00:00:00Z'), TO)).map((m) => m.id).sort();
     expect(ids).toEqual(['somoim:A', 'somoim:H', 'somoim:past']);
   });
 
   it('matches meetups by the aliases saved in the database', async () => {
-    await syncGroupMeetups(db, 'somoim', 'g1', [
+    await upsertMeetups(db, 'g1', [
       meetup({ externalId: 'a', gymId: null, placeText: '신촌해변암장', title: 'x' }),
       meetup({ externalId: 'b', gymId: null, placeText: null, title: '종숲 퇴근클' }),
     ], NOW);
@@ -86,31 +87,29 @@ describe('store', () => {
 });
 
 describe('store: partial lists and known groups', () => {
-  it('only deletes up to the given horizon when the source list is truncated', async () => {
+  it('only counts meetups up to the given horizon as vanished when the source list is truncated', async () => {
     const db = await testDb();
     await upsertGroup(db, { source: 'daangn', externalId: 'g', name: 'G', url: 'u' });
     const near = meetup({ source: 'daangn', externalId: 'near', groupExternalId: 'g', startsAt: new Date('2026-10-24T05:00:00Z') });
     const gone = meetup({ source: 'daangn', externalId: 'gone', groupExternalId: 'g', startsAt: new Date('2026-10-25T05:00:00Z') });
     const later = meetup({ source: 'daangn', externalId: 'later', groupExternalId: 'g', startsAt: new Date('2026-10-28T05:00:00Z') });
-    await syncGroupMeetups(db, 'daangn', 'g', [near, gone, later], NOW);
-    const res = await syncGroupMeetups(db, 'daangn', 'g', [near], NOW, new Date('2026-10-26T00:00:00Z'));
-    expect(res.removed).toBe(1);
-    expect((await listWeekMeetups(db, FROM, TO)).map((m) => m.id)).toEqual(['daangn:near', 'daangn:later']);
+    await upsertMeetups(db, 'g', [near, gone, later], NOW);
+    expect(await findVanished(db, 'daangn', 'g', ['near'], NOW, new Date('2026-10-26T00:00:00Z'))).toEqual(['gone']);
   });
 
   it('lists known groups that still have future meetups', async () => {
     const db = await testDb();
     await upsertGroup(db, { source: 'somoim', externalId: 'g1', name: 'A', url: 'https://www.somoim.co.kr/g1' });
     await upsertGroup(db, { source: 'somoim', externalId: 'old', name: 'B', url: 'https://www.somoim.co.kr/old' });
-    await syncGroupMeetups(db, 'somoim', 'g1', [meetup()], NOW);
-    await syncGroupMeetups(db, 'somoim', 'old', [meetup({ externalId: 'p', groupExternalId: 'old', startsAt: new Date('2026-10-01T00:00:00Z') })], NOW);
+    await upsertMeetups(db, 'g1', [meetup()], NOW);
+    await upsertMeetups(db, 'old', [meetup({ externalId: 'p', groupExternalId: 'old', startsAt: new Date('2026-10-01T00:00:00Z') })], NOW);
     expect(await listGroupsWithFutureMeetups(db, 'somoim', NOW)).toEqual([{ externalId: 'g1', url: 'https://www.somoim.co.kr/g1' }]);
   });
 });
 
 describe('store: lessons', () => {
   it('leaves gym lessons out of the week and the past weeks', async () => {
-    await syncGroupMeetups(db, 'somoim', 'g1', [
+    await upsertMeetups(db, 'g1', [
       meetup({ externalId: 'crew' }),
       meetup({ externalId: 'lesson', title: '키즈클라이밍 체험수업(5~7살)' }),
     ], NOW);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daangnSearchUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from '@/scraper/daangn/parse';
-import { SEOUL_DISTRICTS } from '@/scraper/somoim/districts';
+import { SEOUL_DISTRICTS } from '@/scraper/daangn/districts';
 import gyeonggiRegions from '@/scraper/daangn/gyeonggi-regions.json';
 import regions from '@/scraper/daangn/regions.json';
 import { fixture } from './helpers/fixture';
@@ -55,6 +55,7 @@ describe('Seoul region ids', () => {
   const list = regions as DaangnRegion[];
 
   it('covers exactly the 25 districts', () => {
+    expect(SEOUL_DISTRICTS).toHaveLength(25);
     expect(list).toHaveLength(25);
     expect(new Set(list.map((r) => r.name))).toEqual(new Set(SEOUL_DISTRICTS));
   });

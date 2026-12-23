@@ -4,8 +4,6 @@ import { DomUtils, parseDocument } from 'htmlparser2';
 import { kstFromParts } from '@/lib/time';
 import type { RawGroup, RawMeetup } from '@/lib/types';
 
-export { SEOUL_DISTRICTS } from './districts';
-
 const BASE = 'https://www.somoim.co.kr';
 
 /** A group page lists only its nearest few meetups. */

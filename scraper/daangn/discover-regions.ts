@@ -7,7 +7,7 @@
 // Run with `pnpm tsx scraper/daangn/discover-regions.ts`.
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { SEOUL_DISTRICTS } from '../somoim/districts';
+import { SEOUL_DISTRICTS } from './districts';
 import { daangnSearchUrl, type DaangnRegion } from './parse';
 
 interface RegionRow {

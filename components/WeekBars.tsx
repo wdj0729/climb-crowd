@@ -1,6 +1,6 @@
 import { crowdLevel, headcount, isRental, isStillFilling, LEVEL_NAMES, type CrowdLevel, type DayBucket } from '@/lib/crowd';
 import { isDayOff } from '@/lib/holidays';
-import { dayLabel, weekdayName } from './DayTabs';
+import { dayLabel, weekdayName } from '@/lib/labels';
 
 function allMeetups(b: DayBucket) {
   return [...b.inWindow, ...b.untimed, ...b.outOfWindow, ...b.over];

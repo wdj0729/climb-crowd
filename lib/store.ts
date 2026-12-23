@@ -59,21 +59,6 @@ export async function deleteMeetups(db: Db, source: Source, ids: string[]): Prom
   if (ids.length) await db.query(`delete from meetups where source = $1 and external_id = any($2::text[])`, [source, ids]);
 }
 
-/** Upserts one group's meetups and deletes its vanished ones right away. */
-export async function syncGroupMeetups(
-  db: Db,
-  source: Source,
-  groupExternalId: string,
-  meetups: StoredMeetup[],
-  now: Date,
-  until?: Date,
-): Promise<{ upserted: number; removed: number }> {
-  await upsertMeetups(db, groupExternalId, meetups, now);
-  const vanished = await findVanished(db, source, groupExternalId, meetups.map((m) => m.externalId), now, until);
-  await deleteMeetups(db, source, vanished);
-  return { upserted: meetups.length, removed: vanished.length };
-}
-
 export async function countFutureMeetups(db: Db, source: Source, now: Date): Promise<number> {
   const rows = await db.query<{ count: unknown }>(`select count(*) as count from meetups where source = $1 and starts_at >= $2`, [
     source, now.toISOString(),
