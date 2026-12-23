@@ -69,6 +69,14 @@ describe('somoim page sanity', () => {
     expect(morning.externalId).toBe(`${id}:202610240900`);
   });
 
+  it('reads a meetup without a set time as midnight', () => {
+    const id = '0306535c-36bc-11ee-88e0-0ac117cfe3691';
+    const page = fixture('somoim-group-boardgame.html').replace(`${id}202610241500s1`, `${id}202610240s1`);
+    const [untimed] = parseSomoimGroup(page, id).meetups;
+    expect(untimed.startsAt.toISOString()).toBe('2026-10-23T15:00:00.000Z'); // 10/24 00:00 KST
+    expect(untimed.externalId).toBe(`${id}:202610240000`);
+  });
+
   it('throws when a listed meetup cannot be read, so stored ones are not taken for cancelled', () => {
     const page = fixture('somoim-group-boardgame.html');
     const id = '0306535c-36bc-11ee-88e0-0ac117cfe3691';
