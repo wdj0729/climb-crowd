@@ -11,7 +11,7 @@ export function normalize(s: string): string {
 }
 
 /**
- * Marks an admin alias that applies wherever it appears in the text (종숲 → 종숲 퇴근클), not only when it is
+ * Marks a saved alias that applies wherever it appears in the text (종숲 → 종숲 퇴근클), not only when it is
  * the whole text. normalize() strips the mark's character, so it can't clash with a whole-text alias.
  */
 export const KEYWORD_MARK = '*';

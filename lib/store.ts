@@ -1,6 +1,6 @@
 import { isLesson } from './crowd';
 import type { Db } from './db';
-import { KEYWORD_MARK, matchGym, normalize } from './gyms/match';
+import { matchGym } from './gyms/match';
 import { BRANDS, GYMS } from './gyms/seed';
 import type { RawGroup, RawMeetup, Source, WeekMeetup } from './types';
 
@@ -144,17 +144,10 @@ export async function listPastMeetups(db: Db, from: Date, to: Date): Promise<{ g
   return rows.filter((r) => !isLesson(r)).map((r) => ({ gymId: r.gym_id, startsAt: toDate(r.starts_at), participants: Number(r.participants) }));
 }
 
+/** Gym nicknames saved in the database (종숲 → 서울숲 종로점), on top of the names in the code. */
 export async function getExtraAliases(db: Db): Promise<Record<string, string>> {
   const rows = await db.query<{ alias: string; gym_id: string }>(`select alias, gym_id from gym_aliases`);
   return Object.fromEntries(rows.map((r) => [r.alias, r.gym_id]));
-}
-
-/** A whole-text alias, or with `keyword` one that applies to any text containing it. */
-export async function addAlias(db: Db, alias: string, gymId: string, keyword = false): Promise<void> {
-  await db.query(
-    `insert into gym_aliases (alias, gym_id) values ($1, $2) on conflict (alias) do update set gym_id = excluded.gym_id`,
-    [(keyword ? KEYWORD_MARK : '') + normalize(alias), gymId],
-  );
 }
 
 /** Re-runs matching for every unmatched meetup; returns how many now have a gym. */
@@ -171,16 +164,6 @@ export async function rematchUnmatched(db: Db): Promise<number> {
     updated++;
   }
   return updated;
-}
-
-export async function listUnmatched(db: Db, now: Date): Promise<{ text: string; count: number; exampleUrl: string }[]> {
-  const rows = await db.query<{ text: string; count: unknown; example_url: string }>(
-    `select coalesce(place_text, title) as text, count(*) as count, min(url) as example_url
-     from meetups where gym_id is null and starts_at >= $1
-     group by 1 order by count(*) desc, 1`,
-    [now.toISOString()],
-  );
-  return rows.map((r) => ({ text: r.text, count: Number(r.count), exampleUrl: r.example_url }));
 }
 
 export async function recordRun(db: Db, r: { startedAt: Date; finishedAt: Date; ok: boolean; stats: object }): Promise<void> {

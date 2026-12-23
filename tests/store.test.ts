@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { migrate, type Db } from '@/lib/db';
 import {
-  addAlias, firstSuccessfulRunAt, getExtraAliases, lastRunStarts, lastSuccessfulRunAt, listUnmatched, listWeekMeetups,
+  firstSuccessfulRunAt, getExtraAliases, lastRunStarts, lastSuccessfulRunAt, listWeekMeetups,
   listGroupsWithFutureMeetups, listKnownGroups, listPastMeetups, recordRun, rematchUnmatched, syncGroupMeetups, upsertGroup, usualGroupCounts,
   type StoredMeetup,
 } from '@/lib/store';
@@ -41,16 +41,12 @@ describe('store', () => {
     }]);
   });
 
-  it('keeps unmatched meetups out of the week and lists them for the admin', async () => {
+  it('keeps unmatched meetups out of the week', async () => {
     await syncGroupMeetups(db, 'somoim', 'g1', [
       meetup({ externalId: 'a', gymId: null, placeText: '신촌해변암장' }),
-      meetup({ externalId: 'b', gymId: null, placeText: '신촌해변암장' }),
       meetup({ externalId: 'c', gymId: null, placeText: null, title: '번개' }),
     ], NOW);
     expect(await listWeekMeetups(db, FROM, TO)).toEqual([]);
-    const unmatched = await listUnmatched(db, NOW);
-    expect(unmatched.map((u) => [u.text, u.count])).toEqual([['신촌해변암장', 2], ['번개', 1]]);
-    expect(unmatched[0].exampleUrl).toBe('https://www.somoim.co.kr/g1');
   });
 
   it('removes future meetups that vanished from a group, and only those', async () => {
@@ -65,12 +61,15 @@ describe('store', () => {
     expect(ids).toEqual(['somoim:A', 'somoim:H', 'somoim:past']);
   });
 
-  it('rematches unmatched meetups after an alias is added', async () => {
-    await syncGroupMeetups(db, 'somoim', 'g1', [meetup({ externalId: 'a', gymId: null, placeText: '신촌해변암장', title: 'x' })], NOW);
-    await addAlias(db, '신촌 해변암장', 'peakers-sinchon');
-    expect(await getExtraAliases(db)).toEqual({ 신촌해변암장: 'peakers-sinchon' });
-    expect(await rematchUnmatched(db)).toBe(1);
-    expect((await listWeekMeetups(db, FROM, TO)).map((m) => m.gymId)).toEqual(['peakers-sinchon']);
+  it('matches meetups by the aliases saved in the database', async () => {
+    await syncGroupMeetups(db, 'somoim', 'g1', [
+      meetup({ externalId: 'a', gymId: null, placeText: '신촌해변암장', title: 'x' }),
+      meetup({ externalId: 'b', gymId: null, placeText: null, title: '종숲 퇴근클' }),
+    ], NOW);
+    await db.query(`insert into gym_aliases (alias, gym_id) values ('신촌해변암장', 'peakers-sinchon'), ('*종숲', 'seoulforest-jongno')`);
+    expect(await getExtraAliases(db)).toEqual({ 신촌해변암장: 'peakers-sinchon', '*종숲': 'seoulforest-jongno' });
+    expect(await rematchUnmatched(db)).toBe(2);
+    expect((await listWeekMeetups(db, FROM, TO)).map((m) => m.gymId).sort()).toEqual(['peakers-sinchon', 'seoulforest-jongno']);
   });
 
   it('reports the last successful run', async () => {

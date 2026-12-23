@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from '@/lib/db';
-import { countFutureMeetups, listUnmatched, listWeekMeetups, syncGroupMeetups, upsertGroup } from '@/lib/store';
+import { countFutureMeetups, listWeekMeetups, syncGroupMeetups, upsertGroup } from '@/lib/store';
 import { daangnSearchUrl } from '@/scraper/daangn/parse';
 import regions from '@/scraper/daangn/regions.json';
 import { BlockedError, type Fetcher } from '@/scraper/http';
@@ -85,7 +85,7 @@ describe('runScrape', () => {
       [`somoim:${BROKEN}:202610251900`, 'theclimb-gangnam'],
       ['daangn:306253610', 'theclimb-seongsu'],
     ]));
-    const unmatched = (await listUnmatched(db, NOW)).map((u) => u.text);
+    const unmatched = (await db.query<{ place_text: string }>(`select place_text from meetups where gym_id is null`)).map((r) => r.place_text);
     expect(unmatched).toEqual(expect.arrayContaining(['석촌 푸른하늘', '공지']));
   });
 

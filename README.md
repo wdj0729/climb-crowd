@@ -19,7 +19,6 @@
 | 이름 | 쓰는 곳 |
 |---|---|
 | `DATABASE_URL` | Neon Postgres. Vercel 프로젝트와 GitHub Secrets에 등록 |
-| `ADMIN_KEY` | 관리 화면 키. Vercel에 등록 |
 
 `vercel env pull .env.local`로 로컬에 받는다.
 
@@ -33,9 +32,9 @@ pnpm scrape --dry         # 실제 사이트를 수집해 로컬 PGlite(.scrape-
 gh workflow run scrape.yml  # 수집 수동 실행
 ```
 
-## 관리 화면
+## 암장 줄임말
 
-`https://climb-crowd.vercel.app/admin` — `ADMIN_KEY`로 로그인한다(쿠키 30일 유지). 암장에 연결되지 않은 정모 장소를 골라 별칭으로 연결한다. 문구를 그대로 두면 똑같은 문구에만, 줄임말만 남기면(예: `종숲`) 그 말이 들어간 모든 정모에 적용된다.
+크루가 쓰는 줄임말(예: `종숲` → 서울숲 종로점)은 DB의 `gym_aliases`에 저장돼 있고, 수집할 때 읽는다. 똑같은 문구에만 적용되며, `*종숲`처럼 `*`로 시작하면 그 말이 들어간 모든 정모에 적용된다. 추가하는 화면은 없다.
 
 ## 화면
 
