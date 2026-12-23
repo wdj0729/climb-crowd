@@ -179,6 +179,22 @@ describe('runScrape: discovery and failures', () => {
     expect(ids.some((id) => id.includes(lost))).toBe(false);
   });
 
+  it('drops the upcoming meetups of a deleted somoim group and keeps the past ones', async () => {
+    const db = await testDb();
+    const meetup = (startsAt: Date, id: string) => ({
+      source: 'somoim' as const, externalId: `${BROKEN}:${id}`, groupExternalId: BROKEN, title: 't', startsAt,
+      participants: 3, capacity: null, placeText: null, placeLat: null, placeLon: null, url: 'u', gymId: 'theclimb-gangnam',
+    });
+    await upsertGroup(db, { source: 'somoim', externalId: BROKEN, name: 'gone', url: `https://www.somoim.co.kr/${BROKEN}` });
+    await upsertMeetups(db, BROKEN, [meetup(new Date('2026-10-20T10:00:00Z'), 'past'), meetup(new Date('2026-10-25T10:00:00Z'), 'coming')], NOW);
+    const { daangn } = fakes();
+    const s = fakeFetcher({ [`https://www.somoim.co.kr/${BROKEN}`]: fixture('somoim-group-gone.html') });
+    const stats = await runScrape({ db, somoim: s.fetcher, daangn: daangn.fetcher, now: NOW, log: quiet, daangnSitemapGroups: async () => [] });
+    expect(stats.find((x) => x.source === 'somoim')).toMatchObject({ groupsOk: 1, groupsFailed: 0, removed: 1 });
+    const left = await listWeekMeetups(db, new Date('2026-10-01T00:00:00Z'), new Date('2026-11-05T00:00:00Z'));
+    expect(left.filter((m) => m.source === 'somoim').map((m) => m.id)).toEqual([`somoim:${BROKEN}:past`]);
+  });
+
   it('counts failed searches', async () => {
     const db = await testDb();
     const { daangn } = fakes();

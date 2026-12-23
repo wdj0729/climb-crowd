@@ -50,7 +50,11 @@ export function parseSomoimGroup(html: string, groupId: string): { group: RawGro
 
   const heading = all('h2', page).find((el) => text(el).startsWith('정모 일정'));
   // Every real group page has this heading, even with no meetups; without it we got some other page.
-  if (!heading) throw new Error('no 정모 일정 section on the page');
+  if (!heading) {
+    // Somoim answers 200 for a deleted group too, with only this sentence in place of the group.
+    if (text(first('main', page)) === '모임을 찾을 수 없습니다.') throw Object.assign(new Error('group not found'), { status: 404 });
+    throw new Error('no 정모 일정 section on the page');
+  }
   const list = DomUtils.nextElementSibling(heading);
   const cards = list ? list.children.filter(isTag).filter((el) => el.name === 'div') : [];
   // The thumbnail is named {groupId}{YYYYMMDDHHmm}s{n}.png in KST; the visible date is relative ("내일").
