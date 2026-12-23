@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from '@/lib/db';
-import { countFutureMeetups, listWeekMeetups, syncGroupMeetups, upsertGroup } from '@/lib/store';
+import { countFutureMeetups, listWeekMeetups, upsertGroup, upsertMeetups } from '@/lib/store';
 import { daangnSearchUrl } from '@/scraper/daangn/parse';
 import gyeonggiRegions from '@/scraper/daangn/gyeonggi-regions.json';
 import seoulRegions from '@/scraper/daangn/regions.json';
@@ -79,7 +79,7 @@ describe('runScrape', () => {
   it('stores matched and unmatched meetups and keeps going past a broken group', async () => {
     const db = await testDb();
     await upsertGroup(db, { source: 'somoim', externalId: BROKEN, name: 'old', url: 'u' });
-    await syncGroupMeetups(db, 'somoim', BROKEN, [{
+    await upsertMeetups(db, BROKEN, [{
       source: 'somoim', externalId: `${BROKEN}:202610251900`, groupExternalId: BROKEN, title: 't', startsAt: new Date('2026-10-25T10:00:00Z'),
       participants: 3, capacity: null, placeText: null, placeLat: null, placeLon: null, url: 'u', gymId: 'theclimb-gangnam',
     }], NOW);
@@ -167,7 +167,7 @@ describe('runScrape: discovery and failures', () => {
     const db = await testDb();
     const lost = 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee1';
     await upsertGroup(db, { source: 'somoim', externalId: lost, name: 'lost', url: `https://www.somoim.co.kr/${lost}` });
-    await syncGroupMeetups(db, 'somoim', lost, [{
+    await upsertMeetups(db, lost, [{
       source: 'somoim', externalId: `${lost}:202610251900`, groupExternalId: lost, title: 't', startsAt: new Date('2026-10-25T10:00:00Z'),
       participants: 3, capacity: null, placeText: null, placeLat: null, placeLon: null, url: 'u', gymId: 'theclimb-gangnam',
     }], NOW);
@@ -268,7 +268,7 @@ describe('runScrape: cancellations', () => {
       .find((s) => s.source === 'somoim')!;
   const store = async (db: Db, group: string, ids: string[]) => {
     await upsertGroup(db, { source: 'somoim', externalId: group, name: group, url: `https://www.somoim.co.kr/${group}` });
-    await syncGroupMeetups(db, 'somoim', group, ids.map((id, i) => ({
+    await upsertMeetups(db, group, ids.map((id, i) => ({
       source: 'somoim', externalId: `${group}:${id}`, groupExternalId: group, title: 't', startsAt: inDays(i + 1),
       participants: 3, capacity: null, placeText: null, placeLat: null, placeLon: null, url: 'u', gymId: 'theclimb-gangnam',
     })), NOW);

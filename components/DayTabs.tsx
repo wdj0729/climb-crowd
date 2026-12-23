@@ -1,14 +1,5 @@
 import { isDayOff } from '@/lib/holidays';
-
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-
-export function weekdayName(date: string): string {
-  return WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()];
-}
-
-export function dayLabel(date: string, index: number): string {
-  return index === 0 ? '오늘' : weekdayName(date);
-}
+import { dayLabel } from '@/lib/labels';
 
 export function DayTabs(props: { days: string[]; selected: string | null; onSelect(d: string): void }) {
   return (
