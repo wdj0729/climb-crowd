@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayBuckets, inWindow, isLesson, isRental } from '@/lib/crowd';
+import { busiestTime, dayBuckets, inWindow, isLesson, isRental } from '@/lib/crowd';
 import type { WeekMeetup } from '@/lib/types';
 
 const w = { weekdayStart: '18:00', weekendStart: '14:00' };
@@ -93,5 +93,45 @@ describe('dayBuckets', () => {
   it('drops meetups outside the given days', () => {
     const buckets = dayBuckets([m('a', '2026-10-30T10:00:00Z', 5)], 'a', days, w);
     expect(buckets.every((b) => b.inWindow.length === 0 && b.outOfWindow.length === 0)).toBe(true);
+  });
+});
+
+describe('busiestTime', () => {
+  // Each meetup is a different crew unless told otherwise; times are KST on Thu 10/29.
+  const at = (hhmm: string, participants: number, url = `u${hhmm}${participants}`): WeekMeetup => ({
+    ...m('a', new Date(`2026-10-29T${hhmm}:00+09:00`).toISOString(), participants), url,
+  });
+
+  it('finds when crews are there together', () => {
+    expect(busiestTime([at('18:30', 9), at('19:00', 3)])).toEqual({ start: '19:00', end: '20:30', crews: 2, people: 12 });
+  });
+
+  it('does not add up crews that come at different times', () => {
+    expect(busiestTime([at('14:00', 7), at('20:00', 50)])).toEqual({ start: '20:00', end: '22:00', crews: 1, people: 50 });
+  });
+
+  it('treats a crew arriving as another leaves as apart', () => {
+    expect(busiestTime([at('17:00', 5), at('19:00', 6)])).toMatchObject({ crews: 1, people: 6 });
+  });
+
+  it('picks the fullest moment of a chain of meetups', () => {
+    expect(busiestTime([at('18:00', 4), at('19:30', 5), at('20:30', 6)])).toEqual({ start: '20:30', end: '21:30', crews: 2, people: 11 });
+  });
+
+  it('counts one crew posting two meetups once, with all its people', () => {
+    expect(busiestTime([at('19:00', 3, 'same'), at('19:30', 4, 'same')])).toMatchObject({ crews: 1, people: 7 });
+  });
+
+  it('ends at midnight at the latest', () => {
+    expect(busiestTime([at('23:00', 3)])).toMatchObject({ start: '23:00', end: '24:00' });
+  });
+
+  it('ignores meetups nobody has joined', () => {
+    expect(busiestTime([at('19:00', 0)])).toBeNull();
+    expect(busiestTime([at('19:00', 0), at('19:30', 4)])).toEqual({ start: '19:30', end: '21:30', crews: 1, people: 4 });
+  });
+
+  it('ignores meetups without a set time', () => {
+    expect(busiestTime([m('a', '2026-10-28T15:00:00Z', 9)])).toBeNull(); // Somoim's midnight
   });
 });

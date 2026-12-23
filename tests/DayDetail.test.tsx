@@ -29,6 +29,24 @@ describe('DayDetail', () => {
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
+  const dayOf = (...inWindow: WeekMeetup[]): DayBucket => ({ date: '2026-10-28', total: 0, inWindow, outOfWindow: [], untimed: [] });
+
+  it('says when crews are there together', () => {
+    render(<DayDetail bucket={dayOf(m({ id: 'a' }), m({ id: 'b', startsAt: '2026-10-28T11:30:00.000Z', participants: 12, url: 'https://x/b' }))} />);
+    expect(screen.getByText('20:30~21:00에 2팀이 겹쳐요 · 22명')).toBeInTheDocument();
+    expect(screen.getByText(/2시간씩 머문다고/)).toBeInTheDocument();
+  });
+
+  it('says when crews come at different times', () => {
+    render(<DayDetail bucket={dayOf(m({ id: 'a', startsAt: '2026-10-28T05:00:00.000Z' }), m({ id: 'b', participants: 50, url: 'https://x/b' }))} />);
+    expect(screen.getByText('팀끼리 겹치지 않아요 · 가장 많을 때 50명')).toBeInTheDocument();
+  });
+
+  it('says nothing about overlap for a single crew', () => {
+    render(<DayDetail bucket={dayOf(m({ id: 'a' }))} />);
+    expect(screen.queryByText(/겹/)).toBeNull();
+  });
+
   it('shows nothing when there are no meetups that day', () => {
     const { container } = render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [], untimed: [] }} />);
     expect(container).toBeEmptyDOMElement();

@@ -76,3 +76,41 @@ export function dayBuckets(meetups: WeekMeetup[], gymId: string, days: string[],
   }
   return days.map((d) => byDate.get(d)!);
 }
+
+/** Nobody posts when they leave, so every meetup is taken to last this long. */
+const STAY_MINUTES = 120;
+const DAY_MINUTES = 24 * 60;
+
+export interface BusiestTime {
+  start: string; // 'HH:MM'
+  end: string;
+  crews: number;
+  people: number;
+}
+
+function hhmm(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** Different crews among the meetups; a crew's page URL is the same for all of its meetups. */
+export function crewCount(meetups: WeekMeetup[]): number {
+  return new Set(meetups.map((m) => m.url)).size;
+}
+
+/** When most people of one day's meetups are at the gym at once; null when nobody signed up for a set time. */
+export function busiestTime(meetups: WeekMeetup[]): BusiestTime | null {
+  const stays = meetups
+    .filter((m) => m.participants > 0 && !isUntimed(m))
+    .map((m) => ({ m, start: kstMinutesOfDay(new Date(m.startsAt)) }))
+    .sort((a, b) => a.start - b.start);
+  let best: BusiestTime | null = null;
+  // The headcount only grows when a crew arrives, so the fullest moment is one of the start times.
+  for (const { start } of stays) {
+    const there = stays.filter((s) => s.start <= start && start < s.start + STAY_MINUTES);
+    const people = headcount(there.map((s) => s.m));
+    if (best && people <= best.people) continue;
+    const end = Math.min(DAY_MINUTES, ...there.map((s) => s.start + STAY_MINUTES));
+    best = { start: hhmm(start), end: hhmm(end), crews: crewCount(there.map((s) => s.m)), people };
+  }
+  return best;
+}
