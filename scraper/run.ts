@@ -8,7 +8,7 @@ import {
 import type { RawGroup, RawMeetup, Source } from '@/lib/types';
 import { daangnSearchUrl, groupIdFromUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from './daangn/parse';
 import regions from './daangn/regions.json';
-import { BROWSER_UA, createFetcher, type Fetcher } from './http';
+import { BlockedError, BROWSER_UA, createFetcher, type Fetcher } from './http';
 import { isDue } from './schedule';
 import { parseSomoimGroup, parseSomoimSearch, SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from './somoim/parse';
 
@@ -18,6 +18,8 @@ export interface ScrapeStats {
   searchesFailed: number;
   /** Searches that loaded but listed no group at all. */
   searchesEmpty: number;
+  /** Searches answered with a bot check, or skipped after one. */
+  searchesBlocked: number;
   groupsFound: number;
   groupsOk: number;
   groupsFailed: number;
@@ -67,7 +69,7 @@ interface SourcePlan {
 async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, string>): Promise<ScrapeStats> {
   const { db, now, log } = deps;
   const stats: ScrapeStats = {
-    source: plan.source, searches: plan.searches.length, searchesFailed: 0, searchesEmpty: 0,
+    source: plan.source, searches: plan.searches.length, searchesFailed: 0, searchesEmpty: 0, searchesBlocked: 0,
     groupsFound: 0, groupsOk: 0, groupsFailed: 0, meetups: 0, matched: 0, removed: 0, truncatedGroups: 0,
     removalsBlocked: false,
   };
@@ -77,12 +79,16 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
     const id = plan.groupId(url);
     if (!groups.has(id)) groups.set(id, url);
   };
-  for (const s of plan.searches) {
+  for (const [i, s] of plan.searches.entries()) {
     try {
       const urls = s.groups(await plan.fetcher.get(s.url));
       if (!urls.length) stats.searchesEmpty++;
       urls.forEach(add);
     } catch (err) {
+      if (err instanceof BlockedError) {
+        stats.searchesBlocked = plan.searches.length - i;
+        break;
+      }
       stats.searchesFailed++;
       log(`[${plan.source}] search failed ${s.url}: ${(err as Error).message}`);
     }
@@ -92,11 +98,14 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
   } catch (err) {
     log(`[${plan.source}] extra group list failed: ${(err as Error).message}`);
   }
-  // Every search normally lists groups, but Daangn sometimes answers all of them with "no results" for days
-  // while its group pages keep working. Then the groups found on earlier runs are visited instead.
-  const searchesMissed = stats.searchesFailed + stats.searchesEmpty;
+  // Every search normally lists groups, but Daangn can answer searches from GitHub's servers with a bot check
+  // for days while its group pages keep working. Then the groups found on earlier runs are visited instead.
+  const searchesMissed = stats.searchesFailed + stats.searchesEmpty + stats.searchesBlocked;
   if (searchesMissed > 0) log(`[${plan.source}] ${searchesMissed} of ${stats.searches} searches listed no groups; visiting every known group`);
-  if (searchesMissed > stats.searches / 2) log(`::warning::${plan.source} search is not listing groups, so new groups are not being found`);
+  if (searchesMissed > stats.searches / 2) {
+    const why = stats.searchesBlocked ? 'answers with a bot check' : 'is not listing groups';
+    log(`::warning::${plan.source} search ${why}, so new groups are not being found`);
+  }
   // Groups that dropped out of search results still need a visit so their cancellations are seen.
   const known = searchesMissed > 0 ? await listKnownGroups(db, plan.source) : await listGroupsWithFutureMeetups(db, plan.source, now);
   for (const g of known) if (!groups.has(g.externalId)) groups.set(g.externalId, g.url);

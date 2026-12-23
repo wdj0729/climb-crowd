@@ -7,6 +7,14 @@ export const BROWSER_UA =
 
 const TIMEOUT_MS = 20_000;
 
+/** The site answered with a bot check instead of the page. We take that as a no: don't retry or work around it. */
+export class BlockedError extends Error {
+  readonly status = 202;
+  constructor(url: string) {
+    super(`bot check for ${url}`);
+  }
+}
+
 /** Sequential GETs for one host: never two in flight, and a pause after every request. */
 export function createFetcher(opts: {
   delayMs: number;
@@ -23,6 +31,7 @@ export function createFetcher(opts: {
   async function attempt(url: string): Promise<string> {
     try {
       const res = await fetchImpl(url, { headers: { 'User-Agent': opts.userAgent }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.status === 202) throw new BlockedError(url);
       if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} for ${url}`), { status: res.status });
       return await res.text();
     } finally {

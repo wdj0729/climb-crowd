@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createFetcher } from '@/scraper/http';
+import { BlockedError, createFetcher } from '@/scraper/http';
 
 function fakeFetch(responses: Record<string, number[]>) {
   const log: string[] = [];
@@ -43,6 +43,13 @@ describe('createFetcher', () => {
     const f = fakeFetch({ 'https://x/a': [404, 200] });
     const fetcher = createFetcher({ delayMs: 0, userAgent: 'UA', fetchImpl: f.impl, sleep: async () => {} });
     await expect(fetcher.get('https://x/a')).rejects.toThrow('404');
+    expect(f.log).toHaveLength(1);
+  });
+
+  it('tells a bot check (202 with no page) from an empty page, and does not ask again', async () => {
+    const f = fakeFetch({ 'https://x/a': [202, 200] });
+    const fetcher = createFetcher({ delayMs: 0, userAgent: 'UA', fetchImpl: f.impl, sleep: async () => {} });
+    await expect(fetcher.get('https://x/a')).rejects.toBeInstanceOf(BlockedError);
     expect(f.log).toHaveLength(1);
   });
 
