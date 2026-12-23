@@ -21,9 +21,11 @@ interface Candidate {
   gymId: string;
   /** The text names no branch, so it also fits the same gym's branches outside Seoul. */
   anyBranch: boolean;
+  /** Matches only as the whole text. */
+  whole?: boolean;
 }
 
-// Cities outside Seoul that a branch may be named after (클라임투게더 수원점). 시흥 is left out: 금천구 has a 시흥동.
+// Cities outside Seoul that a branch may be named after (부산 그루트). 시흥 is left out: 금천구 has a 시흥동.
 const OUTSIDE_SEOUL =
   '수원|인천|부천|성남|분당|판교|용인|수지|기흥|고양|일산|안양|평촌|안산|화성|동탄|평택|의정부|양주|남양주|구리|하남|미사|김포|파주|광명|군포|산본|의왕|오산|이천|부산|대구|대전|광주|울산|세종|춘천|원주|강릉|천안|아산|청주|전주|포항|창원|제주';
 const STARTS_OUTSIDE = new RegExp(`^(${OUTSIDE_SEOUL})`);
@@ -32,9 +34,9 @@ const ENDS_OUTSIDE = new RegExp(`(${OUTSIDE_SEOUL})$`);
 interface Index {
   /** Brand+branch combinations and gym names. */
   primary: Candidate[];
-  /** Bare aliases of brands that have exactly one branch. */
+  /** Bare aliases of brands that have exactly one branch in Seoul, or one in all. */
   soloBrand: Candidate[];
-  /** Short gym names and ambiguous brand names, only trusted in the place field. */
+  /** Short gym names, only trusted in the place field. */
   place: Candidate[];
 }
 
@@ -42,27 +44,32 @@ const indexCache = new WeakMap<Gym[], Index>();
 
 function buildIndex(gyms: Gym[], brands: Brand[]): Index {
   const brandById = new Map(brands.map((b) => [b.id, b]));
-  const branchCount = new Map<string, number>();
-  for (const g of gyms) if (g.brandId) branchCount.set(g.brandId, (branchCount.get(g.brandId) ?? 0) + 1);
+  // Most crews are from Seoul, so a brand's only Seoul branch keeps the bare name even with a branch in Gyeonggi.
+  const isOnlyBranch = (g: Gym) => {
+    const branches = gyms.filter((x) => x.brandId === g.brandId);
+    const inSeoul = branches.filter((x) => x.inSeoul);
+    const main = inSeoul.length ? inSeoul : branches;
+    return main.length === 1 && main[0] === g;
+  };
 
   const primary: Candidate[] = [];
   const soloBrand: Candidate[] = [];
   const place: Candidate[] = [];
   for (const g of gyms) {
-    const anyBranch = !g.branch && !g.name.endsWith('점');
+    // A Gyeonggi gym's own city next to its name (수원 킨디) doesn't point to some other branch.
+    const anyBranch = g.inSeoul && !g.branch && !g.name.endsWith('점');
+    for (const alias of g.wholePlaceAliases) place.push({ text: normalize(alias), gymId: g.id, anyBranch: false, whole: true });
     for (const alias of g.placeAliases) place.push({ text: normalize(alias), gymId: g.id, anyBranch });
     const brand = g.brandId ? brandById.get(g.brandId) : undefined;
     const brandAliases = brand ? brand.aliases.map(normalize) : [];
-    const ambiguousAliases = brand?.ambiguousAliases?.map(normalize) ?? [];
     for (const alias of g.extraAliases) primary.push({ text: normalize(alias), gymId: g.id, anyBranch });
     for (const branch of g.branchAliases.map(normalize)) {
-      for (const b of [...brandAliases, ...ambiguousAliases]) {
+      for (const b of brandAliases) {
         primary.push({ text: b + branch, gymId: g.id, anyBranch: false }, { text: branch + b, gymId: g.id, anyBranch: false });
       }
     }
-    if (brand && branchCount.get(brand.id) === 1) {
-      for (const b of brandAliases) soloBrand.push({ text: b, gymId: g.id, anyBranch: true });
-      for (const b of ambiguousAliases) place.push({ text: b, gymId: g.id, anyBranch: true });
+    if (brand && isOnlyBranch(g)) {
+      for (const b of brandAliases) soloBrand.push({ text: b, gymId: g.id, anyBranch: g.inSeoul });
     }
   }
   const longestFirst = (a: Candidate, b: Candidate) => b.text.length - a.text.length;
@@ -91,8 +98,11 @@ function nearestGym(lat: number, lon: number, gyms: Gym[]): string | null {
 }
 
 function mentions(text: string, c: Candidate): boolean {
+  if (c.whole) return text === c.text;
   const at = text.indexOf(c.text);
   if (at < 0) return false;
+  // 볼더클라이밍짐 is another gym, not 더클라이밍짐.
+  if (c.text.startsWith('더') && text[at - 1] === '볼') return false;
   return !c.anyBranch || !(STARTS_OUTSIDE.test(text.slice(at + c.text.length)) || ENDS_OUTSIDE.test(text.slice(0, at)));
 }
 

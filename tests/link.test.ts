@@ -22,6 +22,6 @@ describe('Naver map links', () => {
   it('opens the gym itself when known, and searches for it otherwise', () => {
     const url = (id: string) => GYMS.find((g) => g.id === id)!.naverUrl;
     expect(url('theclimb-gangnam')).toMatch(/^https:\/\/map\.naver\.com\/p\/entry\/place\/\d+$/);
-    expect(decodeURIComponent(url('redpoint'))).toBe('https://map.naver.com/p/search/레드포인트클라이밍 광진구');
+    expect(decodeURIComponent(url('kindy'))).toBe('https://map.naver.com/p/search/킨디클라이밍 수원시');
   });
 });

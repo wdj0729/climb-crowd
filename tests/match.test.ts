@@ -15,12 +15,14 @@ describe('gym seed data', () => {
     expect(GYMS.every((g) => g.source.startsWith('http'))).toBe(true);
   });
 
-  it('only contains gyms inside Seoul', () => {
+  it('puts every gym inside the area its address names', () => {
     for (const g of GYMS) {
-      expect(g.lat).toBeGreaterThan(37.4);
-      expect(g.lat).toBeLessThan(37.72);
-      expect(g.lon).toBeGreaterThan(126.76);
-      expect(g.lon).toBeLessThan(127.19);
+      const [south, north, west, east] = g.inSeoul ? [37.4, 37.72, 126.76, 127.19] : [37.22, 37.72, 126.6, 127.32];
+      expect(g.address).toMatch(g.inSeoul ? /^서울 / : /^경기 /);
+      expect(g.lat).toBeGreaterThan(south);
+      expect(g.lat).toBeLessThan(north);
+      expect(g.lon).toBeGreaterThan(west);
+      expect(g.lon).toBeLessThan(east);
     }
   });
 
@@ -52,7 +54,6 @@ describe('matchGym', () => {
     expect(match({ title: '🚗 엉덩숲 원정' })).toBe('seoulforest-yeongdeungpo');
     expect(match({ placeText: '강손', title: '저녁벙' })).toBe('sonsangwon-gangnam');
     expect(match({ placeText: '-', title: '12/26(토) 왕십리 훅' })).toBe('hook-wangsimni');
-    expect(match({ placeText: '염창 이년집', title: '2years / 정기모임' })).toBe('twoyears');
     expect(match({ placeText: '이태원', title: '옾더월 이태원 퇴근클' })).toBe('offthewall');
   });
 
@@ -94,21 +95,8 @@ describe('matchGym', () => {
     expect(match({ title: '그루트 저녁벙' })).toBe('groot-seongsu');
   });
 
-  it('does not take a climbing term or a clothing brand in a title for the gym of that name', () => {
-    expect(match({ title: '레드포인트 도전하는 날' })).toBeNull();
-    expect(match({ title: '블랙야크 100대 명산' })).toBeNull();
-  });
-
-  it('still matches those gyms by their full name, or by the short one as the place', () => {
-    expect(match({ title: '레드포인트클라이밍 저녁벙' })).toBe('redpoint');
-    expect(match({ placeText: '레드포인트', title: '저녁벙' })).toBe('redpoint');
-    expect(match({ title: '야크돔 정모' })).toBe('blackyak-yakdome');
-    expect(match({ title: '블랙야크 야크돔' })).toBe('blackyak-yakdome');
-    expect(match({ placeText: '블랙야크', title: '저녁벙' })).toBe('blackyak-yakdome');
-  });
-
   it('matches an unbranded gym by its name', () => {
-    expect(match({ placeText: '버티고클라이밍짐', title: '정모' })).toBe('버티고클라이밍짐');
+    expect(match({ placeText: '드림캐처클라이밍짐', title: '정모' })).toBe('드림캐처클라이밍짐');
   });
 
   it('accepts the common 더클라이밍 misspelling', () => {
@@ -120,7 +108,7 @@ describe('matchGym', () => {
   });
 
   it('does not match short gym names inside titles', () => {
-    expect(match({ title: '위클리 정모' })).toBeNull();
+    expect(match({ title: '드림캐처 만들기' })).toBeNull();
   });
 
   it('rejects non-climbing meetups', () => {
@@ -129,9 +117,55 @@ describe('matchGym', () => {
   });
 
   it("does not take another city's branch for the Seoul gym", () => {
-    expect(match({ placeText: '클라임투게더 수원점', title: '클스마스 담날 수원클투!!' })).toBeNull();
+    expect(match({ placeText: '볼더랜드 수원점', title: '정모' })).toBeNull();
     expect(match({ title: '부산 그루트 저녁벙' })).toBeNull();
-    expect(match({ placeText: '클라임투게더 삼성', title: '정모' })).toBe('클라임투게더-강남구');
+    expect(match({ placeText: '볼더랜드 서초', title: '정모' })).toBe('볼더랜드');
+  });
+
+  it('does not take a gym left out of the list for another gym', () => {
+    for (const placeText of ['클라임투게더 수원점', '클라임투게더 삼성', '몽키즈 중계', '투이얼즈 클라임 하우스', '볼더클라이밍짐', '버티고클라이밍짐', '홍대클라이밍']) {
+      expect(match({ placeText, title: '정모' })).toBeNull();
+    }
+  });
+
+  it('matches the Gyeonggi gyms by the names crews write', () => {
+    const at = (placeText: string, title = '정모') => match({ placeText, title });
+    expect(at('킨디클라이밍', '메리 킨디클스마스')).toBe('kindy');
+    expect(at('수원 킨디')).toBe('kindy');
+    expect(at('범계 더렛지', '화요정모')).toBe('the-ledge');
+    expect(at('안양 더렛지 클라이밍')).toBe('the-ledge');
+    expect(at('더클 일산')).toBe('theclimb-ilsan');
+    expect(match({ title: '일산더클' })).toBe('theclimb-ilsan');
+    expect(at('수내역 근처', '락트리클라이밍 분당점')).toBe('rocktree-bundang');
+    expect(at('분당 락트리')).toBe('rocktree-bundang');
+    expect(at('영글비', '🎄메리 크리스마스🎄')).toBe('gravity-yeongtong');
+    expect(at('그래비티 영통')).toBe('gravity-yeongtong');
+    expect(at('그래비티클라이밍 수원역점')).toBe('gravity-suwon-station');
+    expect(at('판교 손상원')).toBe('sonsangwon-pangyo');
+    expect(at('코알라 킨텍스')).toBe('koala-kintex');
+    expect(at('볼더메이트 기흥')).toBe('bouldermate-giheung');
+    expect(at('수지 볼더메이트')).toBe('bouldermate-suji');
+    expect(at('부천 캐치스톤')).toBe('catchstone');
+    expect(at('삼송 하이포인트')).toBe('highpoint');
+    expect(at('영통 슈퍼비')).toBe('superb');
+    expect(at('산본 스파이시')).toBe('spicy');
+    expect(at('피크닉')).toBe('picnic');
+    expect(at('인계동 피크닉 클라이밍')).toBe('picnic');
+  });
+
+  it('does not guess between two branches in one city', () => {
+    expect(match({ placeText: '그래비티', title: '정모' })).toBeNull();
+    expect(match({ placeText: '볼더메이트', title: '정모' })).toBeNull();
+  });
+
+  it('does not take an outing or a restaurant for the gyms named 피크닉 and 스파이시', () => {
+    expect(match({ placeText: '올림픽공원 피크닉장', title: '봄소풍' })).toBeNull();
+    expect(match({ placeText: '한강', title: '한강 피크닉' })).toBeNull();
+    expect(match({ placeText: '스파이시 마라탕', title: '뒤풀이' })).toBeNull();
+  });
+
+  it('keeps a bare brand name on its only Seoul branch', () => {
+    expect(match({ placeText: '코알라', title: '정모' })).toBe('koala-sangam');
   });
 
   it('still trusts a named Seoul branch next to a city name', () => {

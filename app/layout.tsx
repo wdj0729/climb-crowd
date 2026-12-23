@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: '암장 혼잡도',
-  description: '이번 주 서울 암장에 크루 정모가 얼마나 몰리는지 미리 확인해요.',
+  description: '이번 주 서울·경기 암장에 크루 정모가 얼마나 몰리는지 미리 확인해요.',
   appleWebApp: { capable: true, title: '암장 혼잡도', statusBarStyle: 'default' },
 };
 

@@ -236,7 +236,7 @@ export default function Home() {
         return {
           id, name: g.name, lat: g.lat, lon: g.lon, total: b?.total ?? 0,
           level: b ? crowdLevel(b, settings.busyThreshold, i) : 'none', untimed: headcount(b?.untimed ?? []),
-          early: headcount(b?.outOfWindow ?? []), rental: b ? hasRental(b) : false, favorite: settings.favorites.includes(id),
+          early: headcount(b?.outOfWindow ?? []), rental: b ? hasRental(b) : false, favorite: settings.favorites.includes(id), inSeoul: g.inSeoul,
         };
         // The gym being looked at stays, so it can be followed from day to day.
       }).filter((p) => p.favorite || p.total > 0 || p.untimed > 0 || p.id === selectedGym),
@@ -287,7 +287,7 @@ export default function Home() {
             설정
           </button>
         </div>
-        <p className="text-xs opacity-60">소모임·당근 크루 정모 예보예요. 개인 이용객은 빠져 있어요.</p>
+        <p className="text-xs opacity-60">소모임·당근 크루 정모 예보예요.</p>
         <p className="flex flex-wrap items-center gap-x-2 text-xs">
           <span className="opacity-60">{`평일 ${settings.weekdayStart}, 주말·공휴일 ${settings.weekendStart} 이후 정모만 세요`}</span>
           <span className={error ? 'text-accent' : 'opacity-60'}>
