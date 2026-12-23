@@ -46,7 +46,7 @@ describe('Home', () => {
   it('opens on the map', async () => {
     await renderHome();
     expect(await screen.findByTestId('map')).toBeInTheDocument();
-    expect(screen.getByText(/개인 이용객은 빠져 있어요/)).toBeInTheDocument();
+    expect(screen.getByText('소모임·당근 크루 정모 예보예요.')).toBeInTheDocument();
     expect(screen.getByText('평일 18:00, 주말·공휴일 14:00 이후 정모만 세요')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '뒤로' })).toBeNull();
   });

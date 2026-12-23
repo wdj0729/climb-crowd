@@ -20,6 +20,7 @@ export interface GymPoint {
   /** Someone rents the gym that day. */
   rental: boolean;
   favorite: boolean;
+  inSeoul: boolean;
 }
 
 const SEOUL: L.LatLngTuple = [37.5465, 126.99];
@@ -104,7 +105,9 @@ export default function GymMap(props: {
     if (!fitted.current && props.points.length) {
       fitted.current = true;
       m.invalidateSize({ pan: false }); // the day tabs appear along with the gyms and take some of the height
-      const bounds = L.latLngBounds(props.points.map((p) => [p.lat, p.lon]));
+      // Gyeonggi gyms would shrink Seoul to a pile of pins; they are a swipe away, and in the list under the map.
+      const main = props.points.filter((p) => p.inSeoul || p.favorite);
+      const bounds = L.latLngBounds((main.length ? main : props.points).map((p) => [p.lat, p.lon]));
       m.fitBounds(bounds, { paddingTopLeft: [24, 52], paddingBottomRight: [24, 24], maxZoom: 14, animate: false });
     }
 

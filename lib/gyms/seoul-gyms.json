@@ -33,17 +33,6 @@
     "naver": "https://map.naver.com/p/entry/place/1790045837"
   },
   {
-    "id": "역삼클라이밍랩",
-    "brandId": null,
-    "name": "역삼클라이밍랩",
-    "branch": null,
-    "address": "서울 강남구 테헤란로30길 49",
-    "lat": 37.4980998169031,
-    "lon": 127.040543862799,
-    "source": "https://holday.rocks/gym/%EC%97%AD%EC%82%BC%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D%EB%9E%A9",
-    "naver": null
-  },
-  {
     "id": "콜스에듀케이션",
     "brandId": null,
     "name": "콜스에듀케이션",
@@ -119,17 +108,6 @@
     "lon": 127.1245568419,
     "source": "https://holday.rocks/gym/%EC%98%A8%ED%94%8C%EB%A6%AD%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D-%EC%B2%9C%ED%98%B8%EC%A0%90",
     "naver": "https://map.naver.com/p/entry/place/1706164290"
-  },
-  {
-    "id": "청소년인공암벽장",
-    "brandId": null,
-    "name": "청소년인공암벽장",
-    "branch": null,
-    "address": "서울 강동구 구천면로 395",
-    "lat": 37.5510786206207,
-    "lon": 127.142825457022,
-    "source": "https://holday.rocks/gym/%EC%B2%AD%EC%86%8C%EB%85%84%EC%9D%B8%EA%B3%B5%EC%95%94%EB%B2%BD%EC%9E%A5",
-    "naver": null
   },
   {
     "id": "쿠키즈클라이밍",
@@ -275,17 +253,6 @@
     "naver": "https://map.naver.com/p/entry/place/1977183310"
   },
   {
-    "id": "보람애스포츠클라이밍",
-    "brandId": null,
-    "name": "보람애스포츠클라이밍",
-    "branch": null,
-    "address": "서울 관악구 관천로 81",
-    "lat": 37.4857093148078,
-    "lon": 126.923407690855,
-    "source": "https://holday.rocks/gym/%EB%B3%B4%EB%9E%8C%EC%95%A0%EC%8A%A4%ED%8F%AC%EC%B8%A0%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D",
-    "naver": null
-  },
-  {
     "id": "stonz-gwanak",
     "brandId": "stonz",
     "name": "스톤즈클라이밍 관악점",
@@ -352,17 +319,6 @@
     "naver": "https://map.naver.com/p/entry/place/1156712614"
   },
   {
-    "id": "썬클라이밍짐",
-    "brandId": null,
-    "name": "썬클라이밍짐",
-    "branch": null,
-    "address": "서울 구로구 구로동로 215-1",
-    "lat": 37.4978498967113,
-    "lon": 126.882277101222,
-    "source": "https://holday.rocks/gym/%EC%8D%AC%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D%EC%A7%90",
-    "naver": null
-  },
-  {
     "id": "에이스클라이밍센터",
     "brandId": null,
     "name": "에이스클라이밍센터",
@@ -371,28 +327,6 @@
     "lat": 37.497728402501,
     "lon": 126.891850033544,
     "source": "https://holday.rocks/gym/%EC%97%90%EC%9D%B4%EC%8A%A4%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D%EC%84%BC%ED%84%B0",
-    "naver": null
-  },
-  {
-    "id": "위클리클라이밍",
-    "brandId": null,
-    "name": "위클리클라이밍",
-    "branch": null,
-    "address": "서울 구로구 경인로47길 68",
-    "lat": 37.5019037121314,
-    "lon": 126.864782124961,
-    "source": "https://holday.rocks/gym/%EC%9C%84%ED%81%B4%EB%A6%AC%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D",
-    "naver": null
-  },
-  {
-    "id": "천왕산생태공원-인공암벽장",
-    "brandId": null,
-    "name": "천왕산생태공원 인공암벽장",
-    "branch": null,
-    "address": "서울 구로구 항동 149",
-    "lat": 37.4788064830423,
-    "lon": 126.831227566233,
-    "source": "https://holday.rocks/gym/%EC%B2%9C%EC%99%95%EC%82%B0%EC%83%9D%ED%83%9C%EA%B3%B5%EC%9B%90-%EC%9D%B8%EA%B3%B5%EC%95%94%EB%B2%BD%EC%9E%A5",
     "naver": null
   },
   {
@@ -583,17 +517,6 @@
     "naver": null
   },
   {
-    "id": "서울클라이밍센터",
-    "brandId": null,
-    "name": "서울클라이밍센터",
-    "branch": null,
-    "address": "서울 동대문구 무학로 130",
-    "lat": 37.5758699132755,
-    "lon": 127.030782501867,
-    "source": "https://holday.rocks/gym/%EC%84%9C%EC%9A%B8%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D%EC%84%BC%ED%84%B0",
-    "naver": null
-  },
-  {
     "id": "웨어하우스-볼더링",
     "brandId": null,
     "name": "웨어하우스 볼더링",
@@ -649,17 +572,6 @@
     "naver": "https://map.naver.com/p/entry/place/1687553774"
   },
   {
-    "id": "망원클라이밍피트니스",
-    "brandId": null,
-    "name": "망원클라이밍피트니스",
-    "branch": null,
-    "address": "서울 마포구 월드컵로25길 131",
-    "lat": 37.5569038978921,
-    "lon": 126.900523221211,
-    "source": "https://holday.rocks/gym/%EB%A7%9D%EC%9B%90%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D%ED%94%BC%ED%8A%B8%EB%8B%88%EC%8A%A4",
-    "naver": null
-  },
-  {
     "id": "서울시산악문화체험센터",
     "brandId": null,
     "name": "서울시산악문화체험센터",
@@ -690,17 +602,6 @@
     "lat": 37.5792755102692,
     "lon": 126.890241224908,
     "source": "https://holday.rocks/gym/%EC%BD%94%EC%95%8C%EB%9D%BC%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D%EC%A7%90",
-    "naver": null
-  },
-  {
-    "id": "홍대클라이밍",
-    "brandId": null,
-    "name": "홍대클라이밍",
-    "branch": null,
-    "address": "서울 마포구 동교로23길 105",
-    "lat": 37.5597208015523,
-    "lon": 126.917383264306,
-    "source": "https://holday.rocks/gym/%ED%99%8D%EB%8C%80%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D",
     "naver": null
   },
   {
@@ -946,17 +847,6 @@
     "naver": null
   },
   {
-    "id": "와이디피오름-실내암벽장",
-    "brandId": null,
-    "name": "YDP오름 실내암벽장",
-    "branch": null,
-    "address": "서울 영등포구 도신로60길 5",
-    "lat": 37.5115082358166,
-    "lon": 126.917336900468,
-    "source": "https://holday.rocks/gym/%EC%99%80%EC%9D%B4%EB%94%94%ED%94%BC%EC%98%A4%EB%A6%84-%EC%8B%A4%EB%82%B4%EC%95%94%EB%B2%BD%EC%9E%A5",
-    "naver": null
-  },
-  {
     "id": "theclimb-mullae",
     "brandId": "theclimb",
     "name": "더클라임 문래점",
@@ -1064,17 +954,6 @@
     "lat": 37.5343297151136,
     "lon": 126.994933526337,
     "source": "https://holday.rocks/gym/%EC%98%A4%ED%94%84%EB%8D%94%EC%9B%94%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D",
-    "naver": null
-  },
-  {
-    "id": "써니사이드클라이밍",
-    "brandId": null,
-    "name": "써니사이드클라이밍",
-    "branch": null,
-    "address": "서울 은평구 은평로 160",
-    "lat": 37.6007882141479,
-    "lon": 126.925701925991,
-    "source": "https://holday.rocks/gym/%EC%8D%A8%EB%8B%88%EC%82%AC%EC%9D%B4%EB%93%9C%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D",
     "naver": null
   },
   {
