@@ -29,6 +29,6 @@ describe('DayDetail', () => {
 
   it('says when there is nothing that day', () => {
     render(<DayDetail bucket={{ date: '2026-10-28', total: 0, inWindow: [], outOfWindow: [] }} />);
-    expect(screen.getByText('예정된 정모가 없어요')).toBeInTheDocument();
+    expect(screen.getByText(/등록된 정모가 없어요/)).toBeInTheDocument();
   });
 });

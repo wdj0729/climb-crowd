@@ -9,7 +9,7 @@ export function SettingsPanel({ settings, onChange }: { settings: Settings; onCh
       <label htmlFor="weekday">평일 이 시간 이후</label>
       <input id="weekday" type="time" className={field} value={settings.weekdayStart}
         onChange={(e) => e.target.value && onChange({ ...settings, weekdayStart: e.target.value })} />
-      <label htmlFor="weekend">주말 이 시간 이후</label>
+      <label htmlFor="weekend">주말·공휴일 이 시간 이후</label>
       <input id="weekend" type="time" className={field} value={settings.weekendStart}
         onChange={(e) => e.target.value && onChange({ ...settings, weekendStart: e.target.value })} />
       <label htmlFor="busy">붐빔 기준(명)</label>

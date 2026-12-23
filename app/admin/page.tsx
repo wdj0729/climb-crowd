@@ -1,10 +1,10 @@
-import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
 import { Suspense } from 'react';
-import { isAdminKey } from '@/lib/admin';
+import { ADMIN_COOKIE, isAdminSession } from '@/lib/admin';
 import { neonDb } from '@/lib/db';
 import { GYMS } from '@/lib/gyms/seed';
 import { listUnmatched } from '@/lib/store';
-import { addAliasAction } from './actions';
+import { addAliasAction, signInAction } from './actions';
 
 const gymOptions = [...GYMS].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
 
@@ -16,10 +16,31 @@ export default function AdminPage({ searchParams }: PageProps<'/admin'>) {
   );
 }
 
+function SignIn({ failed }: { failed: boolean }) {
+  return (
+    <main className="mx-auto max-w-sm space-y-3 px-4 py-6">
+      <h1 className="text-xl font-bold">관리자 로그인</h1>
+      <form action={signInAction} className="flex gap-2 text-sm">
+        <input
+          type="password"
+          name="key"
+          required
+          autoComplete="current-password"
+          aria-label="관리자 키"
+          placeholder="관리자 키"
+          className="min-w-0 flex-1 rounded border border-black/15 bg-transparent px-2 py-1 dark:border-white/20"
+        />
+        <button type="submit" className="rounded bg-[#e4572e] px-3 py-1 text-white">들어가기</button>
+      </form>
+      {failed && <p className="text-sm text-[#e4572e]">키가 맞지 않아요.</p>}
+    </main>
+  );
+}
+
 async function AdminContent({ searchParams }: Pick<PageProps<'/admin'>, 'searchParams'>) {
   const params = await searchParams;
-  const key = typeof params.key === 'string' ? params.key : undefined;
-  if (!isAdminKey(process.env.ADMIN_KEY, key)) notFound();
+  const session = (await cookies()).get(ADMIN_COOKIE)?.value;
+  if (!isAdminSession(process.env.ADMIN_KEY, session)) return <SignIn failed={params.failed === '1'} />;
 
   const unmatched = await listUnmatched(neonDb(process.env.DATABASE_URL!), new Date());
   const rematched = typeof params.rematched === 'string' ? params.rematched : null;
@@ -35,7 +56,6 @@ async function AdminContent({ searchParams }: Pick<PageProps<'/admin'>, 'searchP
         {unmatched.map((u) => (
           <li key={u.text} className="py-2">
             <form action={addAliasAction} className="flex flex-wrap items-center gap-2 text-sm">
-              <input type="hidden" name="key" value={key} />
               <input type="hidden" name="alias" value={u.text} />
               <a href={u.exampleUrl} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate underline-offset-2 hover:underline">
                 {u.text} <span className="opacity-60">({u.count})</span>

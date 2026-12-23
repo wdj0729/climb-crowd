@@ -34,8 +34,18 @@ export interface WeekMeetup {
   url: string;
 }
 
+/** What a normal week looks like, from the meetups stored over the past weeks. */
+export interface UsualPattern {
+  /** How many days of each weekday (0 = Sunday) were observed. */
+  days: number[];
+  /** Per gym: [weekday, start minute of the day, participants summed over the observed days]. */
+  slots: Record<string, [number, number, number][]>;
+}
+
 export interface WeekResponse {
   days: string[];
   lastScrapeAt: string | null;
   meetups: WeekMeetup[];
+  /** Missing in responses cached before this field existed. */
+  usual?: UsualPattern;
 }

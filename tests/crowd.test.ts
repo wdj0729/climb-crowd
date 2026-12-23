@@ -22,6 +22,10 @@ describe('inWindow', () => {
     expect(inWindow(new Date('2026-10-24T05:00:00Z'), w)).toBe(true); // Sat 14:00 KST
     expect(inWindow(new Date('2026-10-24T04:30:00Z'), w)).toBe(false); // Sat 13:30 KST
   });
+
+  it('uses the weekend start on public holidays', () => {
+    expect(inWindow(new Date('2026-12-25T05:00:00Z'), w)).toBe(true); // Fri 14:00 KST, 성탄절
+  });
 });
 
 describe('dayBuckets', () => {

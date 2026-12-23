@@ -94,6 +94,16 @@ describe('matchGym', () => {
     expect(match({ placeText: '공지', title: '할로윈 🎃 보드게임 나이트 👻' })).toBeNull();
   });
 
+  it("does not take another city's branch for the Seoul gym", () => {
+    expect(match({ placeText: '클라임투게더 수원점', title: '클스마스 담날 수원클투!!' })).toBeNull();
+    expect(match({ title: '부산 그루트 저녁벙' })).toBeNull();
+    expect(match({ placeText: '클라임투게더 삼성', title: '정모' })).toBe('클라임투게더-강남구');
+  });
+
+  it('still trusts a named Seoul branch next to a city name', () => {
+    expect(match({ title: '클라이밍 대전 더클라임 문래' })).toBe('theclimb-mullae');
+  });
+
   it('uses extra aliases added by the admin', () => {
     expect(match({ placeText: '신촌해변암장', title: 'x' }, { [normalize('신촌해변암장')]: 'peakers-sinchon' })).toBe('peakers-sinchon');
   });

@@ -15,19 +15,7 @@ export async function upsertGroup(db: Db, g: RawGroup): Promise<void> {
   );
 }
 
-/**
- * Upserts the group's meetups as seen now, and deletes the group's future meetups that are no longer
- * listed (cancelled). Only call this for a group whose page was read successfully. When the source only
- * showed part of the list, pass `until` (the last time it covers) so later meetups are left alone.
- */
-export async function syncGroupMeetups(
-  db: Db,
-  source: Source,
-  groupExternalId: string,
-  meetups: StoredMeetup[],
-  now: Date,
-  until?: Date,
-): Promise<{ upserted: number; removed: number }> {
+export async function upsertMeetups(db: Db, groupExternalId: string, meetups: StoredMeetup[], now: Date): Promise<void> {
   for (const m of meetups) {
     await db.query(
       `insert into meetups (source, external_id, group_external_id, title, starts_at, participants, capacity,
@@ -42,14 +30,54 @@ export async function syncGroupMeetups(
         m.placeText, m.placeLat, m.placeLon, m.gymId, m.url, now.toISOString()],
     );
   }
-  const removed = await db.query(
-    `delete from meetups
+}
+
+/**
+ * Ids of the group's stored future meetups that its page no longer lists (cancelled). Only ask this for a
+ * group whose page was read successfully. When the source only showed part of the list, pass `until` (the
+ * last time it covers) so later meetups are left alone.
+ */
+export async function findVanished(
+  db: Db,
+  source: Source,
+  groupExternalId: string,
+  listedIds: string[],
+  now: Date,
+  until?: Date,
+): Promise<string[]> {
+  const rows = await db.query<{ external_id: string }>(
+    `select external_id from meetups
      where source = $1 and group_external_id = $2 and starts_at >= $3 and not (external_id = any($4::text[]))
-       and ($5::timestamptz is null or starts_at <= $5)
-     returning external_id`,
-    [source, groupExternalId, now.toISOString(), meetups.map((m) => m.externalId), until ? until.toISOString() : null],
+       and ($5::timestamptz is null or starts_at <= $5)`,
+    [source, groupExternalId, now.toISOString(), listedIds, until ? until.toISOString() : null],
   );
-  return { upserted: meetups.length, removed: removed.length };
+  return rows.map((r) => r.external_id);
+}
+
+export async function deleteMeetups(db: Db, source: Source, ids: string[]): Promise<void> {
+  if (ids.length) await db.query(`delete from meetups where source = $1 and external_id = any($2::text[])`, [source, ids]);
+}
+
+/** Upserts one group's meetups and deletes its vanished ones right away. */
+export async function syncGroupMeetups(
+  db: Db,
+  source: Source,
+  groupExternalId: string,
+  meetups: StoredMeetup[],
+  now: Date,
+  until?: Date,
+): Promise<{ upserted: number; removed: number }> {
+  await upsertMeetups(db, groupExternalId, meetups, now);
+  const vanished = await findVanished(db, source, groupExternalId, meetups.map((m) => m.externalId), now, until);
+  await deleteMeetups(db, source, vanished);
+  return { upserted: meetups.length, removed: vanished.length };
+}
+
+export async function countFutureMeetups(db: Db, source: Source, now: Date): Promise<number> {
+  const rows = await db.query<{ count: unknown }>(`select count(*) as count from meetups where source = $1 and starts_at >= $2`, [
+    source, now.toISOString(),
+  ]);
+  return Number(rows[0].count);
 }
 
 export async function listGroupsWithFutureMeetups(db: Db, source: Source, now: Date): Promise<{ externalId: string; url: string }[]> {
@@ -95,6 +123,15 @@ export async function listWeekMeetups(db: Db, from: Date, to: Date): Promise<Wee
     capacity: r.capacity == null ? null : Number(r.capacity),
     url: r.url,
   }));
+}
+
+export async function listPastMeetups(db: Db, from: Date, to: Date): Promise<{ gymId: string; startsAt: Date; participants: number }[]> {
+  const rows = await db.query<{ gym_id: string; starts_at: unknown; participants: number }>(
+    `select gym_id, starts_at, participants from meetups
+     where gym_id is not null and participants > 0 and starts_at >= $1 and starts_at < $2`,
+    [from.toISOString(), to.toISOString()],
+  );
+  return rows.map((r) => ({ gymId: r.gym_id, startsAt: toDate(r.starts_at), participants: Number(r.participants) }));
 }
 
 export async function getExtraAliases(db: Db): Promise<Record<string, string>> {
@@ -146,4 +183,17 @@ export async function lastSuccessfulRunAt(db: Db): Promise<Date | null> {
     `select finished_at from scrape_runs where ok order by finished_at desc limit 1`,
   );
   return rows.length ? toDate(rows[0].finished_at) : null;
+}
+
+export async function firstSuccessfulRunAt(db: Db): Promise<Date | null> {
+  const rows = await db.query<{ finished_at: unknown }>(`select finished_at from scrape_runs where ok order by finished_at limit 1`);
+  return rows.length ? toDate(rows[0].finished_at) : null;
+}
+
+/** Start times of the latest successful run and of the latest run of any outcome. */
+export async function lastRunStarts(db: Db): Promise<{ okAt: Date | null; anyAt: Date | null }> {
+  const [row] = await db.query<{ ok_at: unknown; any_at: unknown }>(
+    `select max(started_at) filter (where ok) as ok_at, max(started_at) as any_at from scrape_runs`,
+  );
+  return { okAt: row.ok_at ? toDate(row.ok_at) : null, anyAt: row.any_at ? toDate(row.any_at) : null };
 }

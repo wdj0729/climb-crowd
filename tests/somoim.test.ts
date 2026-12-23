@@ -60,4 +60,19 @@ describe('somoim page sanity', () => {
   it('throws on a page without the meetup section instead of reporting zero meetups', () => {
     expect(() => parseSomoimGroup('<html><body><h1>점검 중</h1></body></html>', 'x')).toThrow(/정모 일정/);
   });
+
+  it('reads morning meetups, whose hour has no leading zero', () => {
+    const id = '0306535c-36bc-11ee-88e0-0ac117cfe3691';
+    const page = fixture('somoim-group-boardgame.html').replace(`${id}202610241500s1`, `${id}20261024900s1`);
+    const [morning] = parseSomoimGroup(page, id).meetups;
+    expect(morning.startsAt.toISOString()).toBe('2026-10-24T00:00:00.000Z'); // 09:00 KST
+    expect(morning.externalId).toBe(`${id}:202610240900`);
+  });
+
+  it('throws when a listed meetup cannot be read, so stored ones are not taken for cancelled', () => {
+    const page = fixture('somoim-group-boardgame.html');
+    const id = '0306535c-36bc-11ee-88e0-0ac117cfe3691';
+    expect(() => parseSomoimGroup(page.replaceAll('s1.png', '.webp'), id)).toThrow(/read 0 of 2/);
+    expect(() => parseSomoimGroup(page.replace(/(<\/h2>)<div class="grid/, '$1<p></p><div class="grid'), id)).toThrow(/read 0 of 2/);
+  });
 });

@@ -5,7 +5,14 @@ const storageWith = (value: string | null) => ({ getItem: (k: string) => (k === 
 
 describe('settings', () => {
   it('has the agreed defaults', () => {
-    expect(DEFAULT_SETTINGS).toEqual({ weekdayStart: '18:00', weekendStart: '14:00', busyThreshold: 20, favorites: [] });
+    expect(DEFAULT_SETTINGS).toEqual({ weekdayStart: '18:00', weekendStart: '14:00', busyThreshold: 10, favorites: [] });
+  });
+
+  it('moves people off the old default threshold but keeps a 20 chosen since', () => {
+    expect(loadSettings(storageWith(JSON.stringify({ busyThreshold: 20 }))).busyThreshold).toBe(10);
+    let saved = '';
+    saveSettings({ ...DEFAULT_SETTINGS, busyThreshold: 20 }, { setItem: (_k, v) => { saved = v; } });
+    expect(loadSettings(storageWith(saved)).busyThreshold).toBe(20);
   });
 
   it('falls back to defaults when storage throws', () => {

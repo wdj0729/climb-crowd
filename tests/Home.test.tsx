@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UsualPattern } from '@/lib/types';
 
 vi.mock('@/components/GymMap', () => ({
   default: (props: { points: { id: string; name: string; total: number }[]; onSelect(id: string): void }) => (
@@ -16,7 +17,7 @@ const meetup = (id: string, gymId: string, startsAt: string, participants: numbe
   id, source: 'somoim', gymId, title: '정모', groupName: `크루${id}`, startsAt, participants, capacity: null, url: `https://www.somoim.co.kr/${id}`,
 });
 
-let week: { days: string[]; lastScrapeAt: null; meetups: ReturnType<typeof meetup>[] } = { days: ['2026-10-23'], lastScrapeAt: null, meetups: [] };
+let week: { days: string[]; lastScrapeAt: null; meetups: ReturnType<typeof meetup>[]; usual?: UsualPattern } = { days: ['2026-10-23'], lastScrapeAt: null, meetups: [] };
 
 async function renderHome(favorites: string[] = []) {
   localStorage.clear();
@@ -96,5 +97,46 @@ describe('Home map', () => {
     expect(screen.getByText('17:00 · 크루b · 25명 · 소모임')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '더클라임 강남점 즐겨찾기' }));
     expect(screen.getByRole('button', { name: '더클라임 강남점 즐겨찾기' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('Home forecast wording', () => {
+  it('compares the day with a usual one', async () => {
+    week = {
+      days: ['2026-10-23'], lastScrapeAt: null, meetups: [meetup('a', 'peakers-jongno', '2026-10-23T11:00:00.000Z', 12)],
+      usual: { days: [4, 4, 4, 4, 4, 4, 4], slots: { 'peakers-jongno': [[5, 19 * 60, 20]] } },
+    };
+    await renderHome();
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 12명'));
+    expect(screen.getByText('평소 금요일 정모 평균 5명 · 평소보다 많아요')).toBeInTheDocument();
+  });
+
+  it('does not call a gym without meetups empty', async () => {
+    await renderHome(['peakers-jongno']);
+    fireEvent.click(await screen.findByLabelText('핀 피커스 종로점 0명'));
+    expect(screen.getByText('등록된 정모 없음')).toBeInTheDocument();
+  });
+});
+
+describe('Home refresh', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reloads the week when the app is reopened later, and drops a day that has passed', async () => {
+    week = { days: ['2026-10-23', '2026-10-24'], lastScrapeAt: null, meetups: [] };
+    await renderHome();
+    fireEvent.click(await screen.findByRole('tab', { name: /오늘/ }));
+    expect(screen.getByRole('tab', { name: /오늘/ })).toHaveTextContent('23');
+
+    fireEvent(document, new Event('visibilitychange'));
+    expect(fetch).toHaveBeenCalledTimes(1); // just loaded
+
+    week = { days: ['2026-10-24', '2026-10-25'], lastScrapeAt: null, meetups: [] };
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 11 * 60 * 1000);
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: /오늘/ })).toHaveTextContent('24'));
+    expect(screen.getByRole('tab', { name: /오늘/ })).toHaveAttribute('aria-selected', 'true');
   });
 });

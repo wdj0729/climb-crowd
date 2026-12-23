@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addAliasWith } from '@/lib/admin';
+import { addAliasWith, adminSession, isAdminSession } from '@/lib/admin';
 import { getExtraAliases, syncGroupMeetups, upsertGroup } from '@/lib/store';
 import { testDb } from './helpers/pglite';
 
@@ -14,9 +14,9 @@ async function seeded() {
 }
 
 describe('addAliasWith', () => {
-  it('rejects a wrong key without touching the db', async () => {
+  it('rejects anything but a session, even the key itself, without touching the db', async () => {
     const db = await seeded();
-    expect(await addAliasWith(db, 'secret', 'nope', '신촌해변암장', 'peakers-sinchon')).toEqual({ ok: false, rematched: 0 });
+    expect(await addAliasWith(db, 'secret', 'secret', '신촌해변암장', 'peakers-sinchon')).toEqual({ ok: false, rematched: 0 });
     expect(await getExtraAliases(db)).toEqual({});
   });
 
@@ -27,11 +27,20 @@ describe('addAliasWith', () => {
 
   it('rejects an unknown gym', async () => {
     const db = await seeded();
-    expect(await addAliasWith(db, 'secret', 'secret', '신촌해변암장', 'no-such-gym')).toEqual({ ok: false, rematched: 0 });
+    expect(await addAliasWith(db, 'secret', adminSession('secret'), '신촌해변암장', 'no-such-gym')).toEqual({ ok: false, rematched: 0 });
   });
 
   it('adds the alias and rematches', async () => {
     const db = await seeded();
-    expect(await addAliasWith(db, 'secret', 'secret', '신촌해변암장', 'peakers-sinchon')).toEqual({ ok: true, rematched: 1 });
+    expect(await addAliasWith(db, 'secret', adminSession('secret'), '신촌해변암장', 'peakers-sinchon')).toEqual({ ok: true, rematched: 1 });
+  });
+});
+
+describe('isAdminSession', () => {
+  it('accepts only the session made from the current key', () => {
+    expect(isAdminSession('secret', adminSession('secret'))).toBe(true);
+    expect(isAdminSession('rotated', adminSession('secret'))).toBe(false);
+    expect(isAdminSession('secret', undefined)).toBe(false);
+    expect(isAdminSession(undefined, adminSession('secret'))).toBe(false);
   });
 });

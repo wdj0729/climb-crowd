@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { migrate, type Db } from '@/lib/db';
 import {
-  addAlias, getExtraAliases, lastSuccessfulRunAt, listUnmatched, listWeekMeetups,
+  addAlias, firstSuccessfulRunAt, getExtraAliases, lastRunStarts, lastSuccessfulRunAt, listUnmatched, listWeekMeetups,
   listGroupsWithFutureMeetups, recordRun, rematchUnmatched, syncGroupMeetups, upsertGroup, type StoredMeetup,
 } from '@/lib/store';
 import { testDb } from './helpers/pglite';
@@ -74,11 +74,14 @@ describe('store', () => {
 
   it('reports the last successful run', async () => {
     expect(await lastSuccessfulRunAt(db)).toBeNull();
+    expect(await lastRunStarts(db)).toEqual({ okAt: null, anyAt: null });
     const t10 = new Date('2026-10-23T01:00:00Z');
     const t11 = new Date('2026-10-23T02:00:00Z');
     await recordRun(db, { startedAt: t10, finishedAt: t10, ok: true, stats: {} });
     await recordRun(db, { startedAt: t11, finishedAt: t11, ok: false, stats: {} });
     expect(await lastSuccessfulRunAt(db)).toEqual(t10);
+    expect(await firstSuccessfulRunAt(db)).toEqual(t10);
+    expect(await lastRunStarts(db)).toEqual({ okAt: t10, anyAt: t11 });
   });
 });
 

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { listUnmatched, listWeekMeetups, syncGroupMeetups, upsertGroup } from '@/lib/store';
+import type { Db } from '@/lib/db';
+import { countFutureMeetups, listUnmatched, listWeekMeetups, syncGroupMeetups, upsertGroup } from '@/lib/store';
 import { daangnSearchUrl } from '@/scraper/daangn/parse';
 import regions from '@/scraper/daangn/regions.json';
 import type { Fetcher } from '@/scraper/http';
 import { runOk, runScrape } from '@/scraper/run';
-import { SOMOIM_KEYWORDS, somoimSearchUrl } from '@/scraper/somoim/parse';
+import { SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from '@/scraper/somoim/parse';
 import { fixture } from './helpers/fixture';
 import { testDb } from './helpers/pglite';
 
@@ -149,8 +150,54 @@ describe('runScrape: discovery and failures', () => {
   });
 });
 
+describe('runScrape: cancellations', () => {
+  const inDays = (n: number) => new Date(NOW.getTime() + n * 24 * 60 * 60 * 1000);
+  const run = async (db: Db, somoim: Fetcher) =>
+    (await runScrape({ db, somoim, daangn: fakes().daangn.fetcher, now: NOW, log: quiet, daangnSitemapGroups: async () => [] }))
+      .find((s) => s.source === 'somoim')!;
+  const store = async (db: Db, group: string, ids: string[]) => {
+    await upsertGroup(db, { source: 'somoim', externalId: group, name: group, url: `https://www.somoim.co.kr/${group}` });
+    await syncGroupMeetups(db, 'somoim', group, ids.map((id, i) => ({
+      source: 'somoim', externalId: `${group}:${id}`, groupExternalId: group, title: 't', startsAt: inDays(i + 1),
+      participants: 3, capacity: null, placeText: null, placeLat: null, placeLon: null, url: 'u', gymId: 'theclimb-gangnam',
+    })), NOW);
+  };
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => `m${i}`);
+  const emptyPage = fixture('somoim-group-empty.html');
+
+  it('removes a few cancelled meetups', async () => {
+    const db = await testDb();
+    await store(db, EMPTY, ids(2));
+    await store(db, BROKEN, ids(10));
+    const s = await run(db, fakes().somoim.fetcher);
+    expect(s).toMatchObject({ removed: 2, removalsBlocked: false });
+    expect(await countFutureMeetups(db, 'somoim', NOW)).toBe(10 + 3);
+  });
+
+  it('keeps everything when most upcoming meetups vanish at once', async () => {
+    const db = await testDb();
+    const groups = ['a', 'b', 'c'].map((c) => `${c.repeat(8)}-bbbb-cccc-dddd-eeeeeeeeeeee1`);
+    for (const g of groups) await store(db, g, ids(4));
+    const s = await run(db, fakeFetcher({}, emptyPage).fetcher);
+    expect(s).toMatchObject({ removed: 0, removalsBlocked: true });
+    expect(await countFutureMeetups(db, 'somoim', NOW)).toBe(12);
+  });
+
+  it("leaves meetups after a full page's last one alone", async () => {
+    const db = await testDb();
+    const card = (d: number) =>
+      `<div><img src="https://x/${CLIMB}202610${d}1900s1.png"><h3>클팍 종로</h3></div>`;
+    const page = `<h1>g</h1><h2>정모 일정 4</h2><div>${[24, 25, 26, 27].map(card).join('')}</div>`;
+    expect(SOMOIM_PAGE_MEETUPS).toBe(4);
+    await store(db, CLIMB, ids(8)); // through 10/31; the page reaches 10/27 19:00 KST
+    const s = await run(db, fakeFetcher({ [somoimSearchUrl(SOMOIM_KEYWORDS[0])]: `<a href="/${CLIMB}">a</a>`, [`https://www.somoim.co.kr/${CLIMB}`]: page }).fetcher);
+    expect(s).toMatchObject({ truncatedGroups: 1, removed: 4 });
+    expect(await countFutureMeetups(db, 'somoim', NOW)).toBe(4 + 4);
+  });
+});
+
 describe('runOk', () => {
-  const base = { groupsFound: 10, groupsOk: 10, groupsFailed: 0, meetups: 5, matched: 2, removed: 0, truncatedGroups: 0, searches: 4, searchesFailed: 0 };
+  const base = { groupsFound: 10, groupsOk: 10, groupsFailed: 0, meetups: 5, matched: 2, removed: 0, truncatedGroups: 0, removalsBlocked: false, searches: 4, searchesFailed: 0 };
 
   it('is ok when every source mostly worked', () => {
     expect(runOk([{ ...base, source: 'somoim' }, { ...base, source: 'daangn' }])).toBe(true);
@@ -162,6 +209,11 @@ describe('runOk', () => {
 
   it('fails when most searches of a source failed', () => {
     expect(runOk([{ ...base, source: 'somoim' }, { ...base, source: 'daangn', searches: 25, searchesFailed: 25 }])).toBe(false);
+  });
+
+  it('fails when a source had groups but no meetups at all, or lost most of them at once', () => {
+    expect(runOk([{ ...base, source: 'somoim', meetups: 0 }, { ...base, source: 'daangn' }])).toBe(false);
+    expect(runOk([{ ...base, source: 'somoim', removalsBlocked: true }, { ...base, source: 'daangn' }])).toBe(false);
   });
 
   it('fails when a source found no groups', () => {

@@ -6,6 +6,9 @@ export { SEOUL_DISTRICTS } from './districts';
 
 const BASE = 'https://www.somoim.co.kr';
 
+/** A group page lists only its nearest few meetups. */
+export const SOMOIM_PAGE_MEETUPS = 4;
+
 // Somoim's web search ignores the district segment and returns the same ~100 groups for any district,
 // so we search a few keywords instead. 볼더링/클밍/암장 return exactly the 클라이밍 list and are left out.
 export const SOMOIM_KEYWORDS = ['클라이밍', '클라이밍크루', '실내클라이밍', '볼더'];
@@ -31,7 +34,8 @@ export function parseSomoimGroup(html: string, groupId: string): { group: RawGro
   if (!heading.length) throw new Error('no 정모 일정 section on the page');
   const cards = heading.next().children('div');
   // The thumbnail is named {groupId}{YYYYMMDDHHmm}s{n}.png in KST; the visible date is relative ("내일").
-  const stamp = new RegExp(`${groupId}(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})s\\d+\\.png`);
+  // Hours before 10 have no leading zero: 9:00 is "900".
+  const stamp = new RegExp(`${groupId}(\\d{4})(\\d{2})(\\d{2})(\\d{1,2})(\\d{2})s\\d+\\.png`);
 
   const meetups: RawMeetup[] = [];
   cards.each((_, el) => {
@@ -46,7 +50,7 @@ export function parseSomoimGroup(html: string, groupId: string): { group: RawGro
     const place = card.find('img[src="/i_location2.svg"]').parent().next('p').text().trim();
     meetups.push({
       source: 'somoim',
-      externalId: `${groupId}:${m[1]}${m[2]}${m[3]}${m[4]}${m[5]}`,
+      externalId: `${groupId}:${m[1]}${m[2]}${m[3]}${m[4].padStart(2, '0')}${m[5]}`,
       groupExternalId: groupId,
       title: card.find('h3').first().text().trim(),
       startsAt: kstFromParts(y, mo, d, h, mi),
@@ -58,5 +62,10 @@ export function parseSomoimGroup(html: string, groupId: string): { group: RawGro
       url,
     });
   });
+  // The heading counts the listed meetups ("정모 일정 2"). Reading fewer means the page layout changed, and
+  // passing that off as "no meetups" would get the stored ones deleted.
+  const declared = Number(heading.text().match(/\d+/)?.[0] ?? 0);
+  const expected = Math.max(cards.length, Math.min(declared, SOMOIM_PAGE_MEETUPS));
+  if (meetups.length < expected) throw new Error(`read ${meetups.length} of ${expected} meetups on the page`);
   return { group, meetups };
 }
