@@ -9,7 +9,7 @@ import { GymPicker } from '@/components/GymPicker';
 import type { GymPoint } from '@/components/GymMap';
 import { SettingsPanel } from '@/components/SettingsPanel';
 import { WeekBars } from '@/components/WeekBars';
-import { dayBuckets, headcount, isRental, isStillFilling, type DayBucket } from '@/lib/crowd';
+import { crowdLevel, dayBuckets, headcount, isRental, isStillFilling, LEVEL_NAMES, type DayBucket } from '@/lib/crowd';
 import { GYMS } from '@/lib/gyms/seed';
 import { kstDateKey, kstMinutesOfDay } from '@/lib/time';
 import type { WeekResponse } from '@/lib/types';
@@ -141,14 +141,16 @@ export default function Home() {
     () =>
       [...buckets].map(([id, bs]) => {
         const g = gymById.get(id)!;
-        const b = bs.find((x) => x.date === date);
+        const i = bs.findIndex((x) => x.date === date);
+        const b = bs[i] as DayBucket | undefined;
         return {
-          id, name: g.name, lat: g.lat, lon: g.lon, total: b?.total ?? 0, untimed: headcount(b?.untimed ?? []),
+          id, name: g.name, lat: g.lat, lon: g.lon, total: b?.total ?? 0,
+          level: b ? crowdLevel(b, settings.busyThreshold, i) : 'none', untimed: headcount(b?.untimed ?? []),
           early: headcount(b?.outOfWindow ?? []), rental: b ? hasRental(b) : false, favorite: settings.favorites.includes(id),
         };
         // The gym being looked at stays, so it can be followed from day to day.
       }).filter((p) => p.favorite || p.total > 0 || p.untimed > 0 || p.early > 0 || p.id === selectedGym),
-    [buckets, date, settings.favorites, selectedGym],
+    [buckets, date, settings.favorites, settings.busyThreshold, selectedGym],
   );
 
   const selectedPoint = points.find((p) => p.id === selectedGym) ?? null;
@@ -199,17 +201,21 @@ export default function Home() {
         {week && date && <DayTabs days={week.days} selected={date} onSelect={setDay} />}
 
         <div className="relative min-h-0 flex-1">
-          <GymMap points={points} busyThreshold={settings.busyThreshold} selectedId={selectedGym} onSelect={setSelectedGym} />
+          <GymMap points={points} selectedId={selectedGym} onSelect={setSelectedGym} />
 
           <div className="pointer-events-none absolute left-2 right-2 top-2 z-[1000] flex flex-col items-start gap-1 text-[11px] text-[#171717]">
             <p className="flex gap-2 rounded-full bg-white/90 px-2.5 py-1 shadow">
               <span>
                 <span className="mr-1 inline-block size-2.5 rounded-full bg-[#e4572e]" />
-                {settings.busyThreshold}명+
+                붐빔
               </span>
               <span>
                 <span className="mr-1 inline-block size-2.5 rounded-full bg-[#f8a03a]" />
-                정모
+                보통
+              </span>
+              <span>
+                <span className="mr-1 inline-block size-2.5 rounded-full bg-[#3a9d7e]" />
+                여유
               </span>
               <span>
                 <span className="mr-1 inline-block size-2.5 rounded-full border-2 border-[#9ca3af] bg-white" />
@@ -230,7 +236,8 @@ export default function Home() {
               <header className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold">{selectedPoint.name}</h2>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className={`text-sm tabular-nums ${selectedPoint.total >= settings.busyThreshold ? 'font-bold text-[#e4572e]' : 'opacity-70'}`}>
+                  <span className={`text-sm tabular-nums ${selectedPoint.level === 'busy' ? 'font-bold text-[#e4572e]' : 'opacity-70'}`}>
+                    {selectedPoint.level !== 'none' && `${LEVEL_NAMES[selectedPoint.level]} · `}
                     {totalLabel(selectedPoint.total, selectedBucket)}
                   </span>
                   <button

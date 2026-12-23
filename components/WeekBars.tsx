@@ -1,5 +1,4 @@
-import type { DayBucket } from '@/lib/crowd';
-import { headcount, isRental, isStillFilling } from '@/lib/crowd';
+import { crowdLevel, headcount, isRental, isStillFilling, LEVEL_NAMES, type CrowdLevel, type DayBucket } from '@/lib/crowd';
 import { isDayOff } from '@/lib/holidays';
 import { dayLabel, weekdayName } from './DayTabs';
 
@@ -7,9 +6,13 @@ function allMeetups(b: DayBucket) {
   return [...b.inWindow, ...b.untimed, ...b.outOfWindow];
 }
 
-function describe(b: DayBucket, usual: number | null): string {
+const BAR_COLORS: Record<CrowdLevel, string> = {
+  busy: 'bg-[#e4572e]', normal: 'bg-[#f8a03a]', quiet: 'bg-[#3a9d7e]', filling: 'bg-[#f8a03a]', none: '',
+};
+
+function describe(b: DayBucket, level: CrowdLevel, usual: number | null): string {
   const parts = [`${Number(b.date.slice(8))}일 ${weekdayName(b.date)}요일`];
-  if (b.total > 0) parts.push(`${b.total}명`);
+  if (b.total > 0) parts.push(`${b.total}명 ${LEVEL_NAMES[level]}`);
   if (b.untimed.length) parts.push(`시간 미정 ${headcount(b.untimed)}명`);
   if (b.total === 0 && !b.untimed.length) parts.push('이 시간대 정모 인원 없음');
   if (usual != null) parts.push(`평소 ${Math.round(usual)}명`);
@@ -33,7 +36,8 @@ export function WeekBars(props: {
     <div className="flex gap-1">
       {props.buckets.map((b, i) => {
         const usual = props.usual[i];
-        const label = describe(b, usual);
+        const level = crowdLevel(b, props.busyThreshold, i);
+        const label = describe(b, level, usual);
         const selected = props.selected === b.date;
         return (
           <button
@@ -48,12 +52,16 @@ export function WeekBars(props: {
             }`}
           >
             {allMeetups(b).some(isRental) && <span className="text-[10px] leading-3 opacity-70">대관</span>}
-            <span className={`text-xs tabular-nums ${b.total >= props.busyThreshold ? 'font-bold' : 'opacity-70'}`}>
+            {/* A day still filling up is told by its faded bar; the words don't fit here. */}
+            {level !== 'none' && level !== 'filling' && (
+              <span className={`text-[11px] leading-4 ${level === 'busy' ? 'font-bold text-[#e4572e]' : ''}`}>{LEVEL_NAMES[level]}</span>
+            )}
+            <span className={`text-xs tabular-nums ${level === 'busy' ? 'font-bold' : 'opacity-70'}`}>
               {b.total > 0 ? b.total : b.untimed.length ? '?' : '–'}
             </span>
             <span className="relative flex h-12 w-full items-end justify-center border-b border-black/20 dark:border-white/25">
               <span
-                className={`w-1/2 max-w-6 rounded-t ${b.total >= props.busyThreshold ? 'bg-[#e4572e]' : 'bg-[#f8a03a]'} ${isStillFilling(i) ? 'opacity-50' : ''}`}
+                className={`w-1/2 max-w-6 rounded-t ${BAR_COLORS[level]} ${isStillFilling(i) ? 'opacity-50' : ''}`}
                 style={{ height: height(b.total) }}
               />
               {usual != null && Math.round(usual) > 0 && (

@@ -179,6 +179,7 @@ describe('Home map', () => {
     fireEvent.click(await screen.findByRole('tab', { name: /토/ }));
     fireEvent.click(await screen.findByLabelText('핀 더클라임 강남점 25명'));
     expect(screen.getByRole('heading', { name: '더클라임 강남점' })).toBeInTheDocument();
+    expect(screen.getByText('붐빔 · 25명')).toBeInTheDocument();
     expect(screen.getByText('17:00 · 크루b · 25명 · 소모임')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '더클라임 강남점 즐겨찾기' }));
     expect(screen.getByRole('button', { name: '더클라임 강남점 즐겨찾기' })).toHaveAttribute('aria-pressed', 'true');

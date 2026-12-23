@@ -26,8 +26,9 @@ export function FavoritesWeek(props: {
   return (
     <div className="space-y-3">
       <ul aria-label="막대 설명" className="flex flex-wrap gap-x-3 gap-y-1 text-xs opacity-80">
-        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-[#e4572e]" />{props.busyThreshold}명 이상</li>
-        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-[#f8a03a]" />그보다 적음</li>
+        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-[#e4572e]" />붐빔 {props.busyThreshold}명+</li>
+        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-[#f8a03a]" />보통 {Math.ceil(props.busyThreshold / 2)}명+</li>
+        <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-[#3a9d7e]" />여유</li>
         <li><span className="mr-1 inline-block h-0.5 w-3 bg-[var(--foreground)] align-middle opacity-60" />평소</li>
         <li><span className="mr-1 inline-block size-2.5 rounded-sm bg-[#f8a03a] opacity-50" />흐린 막대는 신청이 모이는 중</li>
       </ul>

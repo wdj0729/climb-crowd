@@ -114,3 +114,17 @@ export function busiestTime(meetups: WeekMeetup[]): BusiestTime | null {
   }
   return best;
 }
+
+/** 'none': no crew signed up, which says nothing about other visitors. 'filling': too early to tell. */
+export type CrowdLevel = 'busy' | 'normal' | 'quiet' | 'filling' | 'none';
+
+export const LEVEL_NAMES: Partial<Record<CrowdLevel, string>> = { busy: '붐빔', normal: '보통', quiet: '여유', filling: '모이는 중' };
+
+/** How crowded crews make a day, by the most people there at once rather than the day's total. */
+export function crowdLevel(bucket: DayBucket, busyThreshold: number, dayIndex: number): CrowdLevel {
+  if (bucket.total === 0) return 'none';
+  const people = busiestTime(bucket.inWindow)?.people ?? bucket.total;
+  if (people >= busyThreshold) return 'busy';
+  if (isStillFilling(dayIndex)) return 'filling';
+  return people >= busyThreshold / 2 ? 'normal' : 'quiet';
+}

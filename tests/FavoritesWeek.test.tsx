@@ -25,6 +25,17 @@ describe('FavoritesWeek', () => {
     expect(screen.getByText('토 15:00~17:00 2팀 겹침 · 12명')).toBeInTheDocument();
   });
 
+  it('says how crowded each day is in words', () => {
+    show([meetup('a', '2026-10-23T10:00:00.000Z', 3), meetup('b', '2026-10-24T06:00:00.000Z', 12)]);
+    expect(screen.getByRole('button', { name: /^23일 금요일, 3명 여유/ })).toHaveTextContent('여유');
+    expect(screen.getByRole('button', { name: /^24일 토요일, 12명 붐빔/ })).toHaveTextContent('붐빔');
+  });
+
+  it('does not call a day without meetups quiet', () => {
+    show([]);
+    expect(screen.getByRole('button', { name: /^23일 금요일/ })).not.toHaveTextContent('여유');
+  });
+
   it('stays quiet about small overlaps and a single big crew', () => {
     show([
       meetup('a', '2026-10-23T10:00:00.000Z', 2), meetup('b', '2026-10-23T10:00:00.000Z', 3),
