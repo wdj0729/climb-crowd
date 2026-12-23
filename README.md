@@ -1,6 +1,6 @@
 # 암장 혼잡도
 
-소모임·당근 모임에 올라온 서울 클라이밍 정모를 하루 3번 모아, 즐겨찾는 암장이 이번 주 언제 붐빌지 보여주는 웹앱.
+소모임·당근 모임에 올라온 서울 클라이밍 정모를 하루 3번 모아, 즐겨찾는 암장이 이번 주 언제 붐빌지 보여주는 웹앱. 크루 정모 신청 인원만 세며, 개인 이용객은 포함하지 않는다.
 
 - 앱: https://climb-crowd.vercel.app
 - 설계: `docs/superpowers/specs/2026-10-23-climb-crowd-design.md`
@@ -8,8 +8,9 @@
 ## 구조
 
 - `app/`, `components/` — Next.js 웹앱 (Vercel). `/api/week`가 이번 주 정모를 내려주고, 화면은 브라우저 설정(시간대·즐겨찾기)으로 계산한다.
-- `scraper/` — 수집기. GitHub Actions(`.github/workflows/scrape.yml`)가 KST 07/12/18시에 `pnpm scrape` 실행.
-- `lib/` — 공용 코드: DB(`db.ts`, `store.ts`), 암장 목록과 매칭(`gyms/`), KST 시간 계산.
+- `scraper/` — 수집기. GitHub Actions(`.github/workflows/scrape.yml`)가 하루 3번 `pnpm scrape` 실행. GitHub 예약 실행은 몇 시간씩 밀리기 때문에 매시간 깨우고, `--if-due`가 KST 06/11/17시 이후 구간마다 한 번만 수집한다(`schedule.ts`).
+  - 예정 정모의 절반 넘게 한꺼번에 사라지면 사이트 변경으로 보고 삭제하지 않으며, 실행을 실패로 처리한다.
+- `lib/` — 공용 코드: DB(`db.ts`, `store.ts`), 암장 목록과 매칭(`gyms/`), KST 시간 계산, 공휴일(`holidays.ts`), 최근 8주 정모로 낸 평소 인원(`usual.ts`).
 
 ## 환경 변수
 
@@ -24,6 +25,7 @@
 
 ```bash
 pnpm test                 # 테스트
+pnpm lint && pnpm typecheck  # CI(.github/workflows/ci.yml)에서도 실행
 pnpm dev                  # 로컬 실행
 pnpm scrape --dry         # 실제 사이트를 수집해 로컬 PGlite(.scrape-dry/)에 저장
 gh workflow run scrape.yml  # 수집 수동 실행
@@ -31,10 +33,11 @@ gh workflow run scrape.yml  # 수집 수동 실행
 
 ## 관리 화면
 
-`https://climb-crowd.vercel.app/admin?key=<ADMIN_KEY>` — 암장에 연결되지 않은 정모 장소를 골라 별칭으로 연결한다.
+`https://climb-crowd.vercel.app/admin` — `ADMIN_KEY`로 로그인한다(쿠키 30일 유지). 암장에 연결되지 않은 정모 장소를 골라 별칭으로 연결한다.
 
 ## 알려진 한계
 
 - 소모임 웹 검색은 지역을 무시하고 약 100개 모임만 보여준다.
-- 당근 모임 페이지는 가까운 정모 5개만 담는다. 그 이후 정모는 보이지 않는다.
+- 모임 페이지는 가까운 정모만 담는다(소모임 4개, 당근 5개). 그 이후 정모는 보이지 않는다.
 - 암장 목록은 holday.rocks 서울 목록(`lib/gyms/seoul-gyms.json`) 기준이다.
+- 공휴일은 2027년까지 들어 있다. 매년 `lib/holidays.ts`에 다음 해를 추가해야 한다.

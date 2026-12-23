@@ -30,4 +30,18 @@ describe('getWeek', () => {
     await recordRun(db, { startedAt: t, finishedAt: t, ok: true, stats: {} });
     expect((await getWeek(db, new Date('2026-10-23T03:00:00Z'))).lastScrapeAt).toBe('2026-10-22T22:05:00.000Z');
   });
+
+  it('describes a usual week from the days after collection began', async () => {
+    const db = await testDb();
+    const first = new Date('2026-10-01T03:00:00Z'); // Thu
+    await recordRun(db, { startedAt: first, finishedAt: first, ok: true, stats: {} });
+    await syncGroupMeetups(db, 'daangn', 'g', [
+      at('2026-10-01T10:00:00Z', 'first day'),
+      at('2026-10-08T10:00:00Z', 'thu 19:00'),
+      at('2026-10-15T10:00:00Z', 'thu 19:00 again'),
+      at('2026-10-23T10:00:00Z', 'today'),
+    ], first);
+    const { usual } = await getWeek(db, new Date('2026-10-23T03:00:00Z'));
+    expect(usual).toEqual({ days: [3, 3, 3, 3, 3, 3, 3], slots: { 'theclimb-gangnam': [[4, 19 * 60, 10]] } });
+  });
 });

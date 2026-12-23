@@ -9,5 +9,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/setup.ts'],
+    // Starting PGlite for a file's first database test can take around 5 seconds.
+    testTimeout: 20_000,
   },
 });

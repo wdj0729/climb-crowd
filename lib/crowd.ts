@@ -1,9 +1,10 @@
-import { isWeekend, kstDateKey, kstMinutesOfDay } from './time';
+import { isDayOff } from './holidays';
+import { kstDateKey, kstMinutesOfDay } from './time';
 import type { WeekMeetup } from './types';
 
 export interface TimeWindow {
   weekdayStart: string; // 'HH:MM'
-  weekendStart: string;
+  weekendStart: string; // weekends and public holidays
 }
 
 export interface DayBucket {
@@ -18,10 +19,13 @@ function toMinutes(hhmm: string): number {
   return h * 60 + m;
 }
 
+export function windowStartMinutes(dateKey: string, w: TimeWindow): number {
+  return toMinutes(isDayOff(dateKey) ? w.weekendStart : w.weekdayStart);
+}
+
 /** A meetup counts when it starts at or after the day's window start (KST). */
 export function inWindow(startsAt: Date, w: TimeWindow): boolean {
-  const start = isWeekend(kstDateKey(startsAt)) ? w.weekendStart : w.weekdayStart;
-  return kstMinutesOfDay(startsAt) >= toMinutes(start);
+  return kstMinutesOfDay(startsAt) >= windowStartMinutes(kstDateKey(startsAt), w);
 }
 
 export function dayBuckets(meetups: WeekMeetup[], gymId: string, days: string[], w: TimeWindow): DayBucket[] {

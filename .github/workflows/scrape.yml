@@ -3,11 +3,13 @@ name: scrape
 
 on:
   schedule:
-    # 07:00, 12:00, 18:00 KST
-    - cron: '0 22 * * *'
-    - cron: '0 3 * * *'
-    - cron: '0 9 * * *'
+    # GitHub often starts scheduled runs hours late, so this triggers hourly from 05:23 to 20:23 KST and
+    # --if-due scrapes at most once per slot (from 06:00, 11:00 and 17:00 KST; see scraper/schedule.ts).
+    - cron: '23 20-23,0-11 * * *'
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency: scrape
 
@@ -23,6 +25,6 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm scrape
+      - run: pnpm scrape ${{ github.event_name == 'schedule' && '--if-due' || '' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

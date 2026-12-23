@@ -5,7 +5,11 @@ export interface Settings extends TimeWindow {
   favorites: string[];
 }
 
-export const DEFAULT_SETTINGS: Settings = { weekdayStart: '18:00', weekendStart: '14:00', busyThreshold: 20, favorites: [] };
+export const DEFAULT_SETTINGS: Settings = { weekdayStart: '18:00', weekendStart: '14:00', busyThreshold: 10, favorites: [] };
+
+// Saved settings always include the threshold, so people who never touched it have the old default stored.
+const OLD_DEFAULT_THRESHOLD = 20;
+const VERSION = 2;
 
 export const STORAGE_KEY = 'climb-crowd:v1';
 
@@ -20,7 +24,7 @@ function browserStorage(): Storage | undefined {
 }
 
 export function loadSettings(storage: Pick<Storage, 'getItem'> | undefined = browserStorage()): Settings {
-  let raw: Partial<Record<keyof Settings, unknown>> = {};
+  let raw: Partial<Record<keyof Settings | 'version', unknown>> = {};
   try {
     const text = storage?.getItem(STORAGE_KEY);
     if (text) raw = JSON.parse(text);
@@ -28,7 +32,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> | undefined = bro
     return { ...DEFAULT_SETTINGS };
   }
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_SETTINGS };
-  const threshold = raw.busyThreshold;
+  const threshold = raw.version !== VERSION && raw.busyThreshold === OLD_DEFAULT_THRESHOLD ? undefined : raw.busyThreshold;
   return {
     weekdayStart: isTime(raw.weekdayStart) ? raw.weekdayStart : DEFAULT_SETTINGS.weekdayStart,
     weekendStart: isTime(raw.weekendStart) ? raw.weekendStart : DEFAULT_SETTINGS.weekendStart,
@@ -39,7 +43,7 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> | undefined = bro
 
 export function saveSettings(s: Settings, storage: Pick<Storage, 'setItem'> | undefined = browserStorage()): void {
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(s));
+    storage?.setItem(STORAGE_KEY, JSON.stringify({ ...s, version: VERSION }));
   } catch {
     // Private mode or quota: settings just won't persist.
   }

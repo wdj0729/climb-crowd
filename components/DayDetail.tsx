@@ -23,7 +23,7 @@ function Row({ m, dim }: { m: WeekMeetup; dim: boolean }) {
 
 export function DayDetail({ bucket }: { bucket: DayBucket }) {
   if (!bucket.inWindow.length && !bucket.outOfWindow.length) {
-    return <p className="px-2 py-3 text-sm opacity-60">예정된 정모가 없어요</p>;
+    return <p className="px-2 py-3 text-sm opacity-60">소모임·당근에 등록된 정모가 없어요. 개인 이용객은 알 수 없어요.</p>;
   }
   return (
     <ul className="mt-2 space-y-0.5">

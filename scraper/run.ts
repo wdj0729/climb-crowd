@@ -1,12 +1,16 @@
 import { migrate, neonDb, type Db } from '@/lib/db';
 import { matchGym } from '@/lib/gyms/match';
 import { BRANDS, GYMS } from '@/lib/gyms/seed';
-import { getExtraAliases, listGroupsWithFutureMeetups, recordRun, rematchUnmatched, syncGroupMeetups, upsertGroup } from '@/lib/store';
+import {
+  countFutureMeetups, deleteMeetups, findVanished, getExtraAliases, lastRunStarts, listGroupsWithFutureMeetups, recordRun,
+  rematchUnmatched, upsertGroup, upsertMeetups,
+} from '@/lib/store';
 import type { RawGroup, RawMeetup, Source } from '@/lib/types';
 import { daangnSearchUrl, groupIdFromUrl, parseDaangnGroup, parseDaangnSearch, parseGroupSitemap, type DaangnRegion } from './daangn/parse';
 import regions from './daangn/regions.json';
 import { BROWSER_UA, createFetcher, type Fetcher } from './http';
-import { parseSomoimGroup, parseSomoimSearch, SOMOIM_KEYWORDS, somoimSearchUrl } from './somoim/parse';
+import { isDue } from './schedule';
+import { parseSomoimGroup, parseSomoimSearch, SOMOIM_KEYWORDS, SOMOIM_PAGE_MEETUPS, somoimSearchUrl } from './somoim/parse';
 
 export interface ScrapeStats {
   source: Source;
@@ -19,6 +23,8 @@ export interface ScrapeStats {
   matched: number;
   removed: number;
   truncatedGroups: number;
+  /** Too many stored meetups vanished at once to believe it, so none were deleted. */
+  removalsBlocked: boolean;
 }
 
 interface Deps {
@@ -34,6 +40,10 @@ interface Deps {
 // Daangn group pages embed only the five most recent meetups.
 const DAANGN_EMBEDDED_MEETUPS = 5;
 
+// Crews do cancel, but not most of what is coming up between two runs: that is a parser or site change.
+const MAX_REMOVED_SHARE = 0.5;
+const MIN_MEETUPS_TO_JUDGE = 10;
+
 interface SourcePlan {
   source: Source;
   fetcher: Fetcher;
@@ -43,6 +53,8 @@ interface SourcePlan {
   /** Stable group id for a group page URL (the same group can appear under several URL forms). */
   groupId: (url: string) => string;
   parseGroup: (html: string, url: string) => { group: RawGroup; meetups: RawMeetup[] };
+  /** Most meetups a group page shows; a full page may be hiding later ones. */
+  pageMeetups: number;
 }
 
 async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, string>): Promise<ScrapeStats> {
@@ -50,6 +62,7 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
   const stats: ScrapeStats = {
     source: plan.source, searches: plan.searches.length, searchesFailed: 0,
     groupsFound: 0, groupsOk: 0, groupsFailed: 0, meetups: 0, matched: 0, removed: 0, truncatedGroups: 0,
+    removalsBlocked: false,
   };
 
   const groups = new Map<string, string>(); // group id → page URL
@@ -75,6 +88,8 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
   stats.groupsFound = groups.size;
   log(`[${plan.source}] ${groups.size} groups`);
 
+  const futureBefore = await countFutureMeetups(db, plan.source, now);
+  const vanished: string[] = [];
   for (const [id, url] of groups) {
     let parsed: { group: RawGroup; meetups: RawMeetup[] };
     try {
@@ -82,7 +97,7 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
     } catch (err) {
       if ((err as { status?: number }).status === 404) {
         // The group no longer exists: its upcoming meetups won't happen.
-        stats.removed += (await syncGroupMeetups(db, plan.source, id, [], now)).removed;
+        vanished.push(...(await findVanished(db, plan.source, id, [], now)));
         stats.groupsOk++;
         log(`[${plan.source}] group gone ${url}`);
         continue;
@@ -92,29 +107,42 @@ async function scrapeSource(plan: SourcePlan, deps: Deps, extra: Record<string, 
       continue;
     }
     const stored = parsed.meetups.map((m) => ({ ...m, gymId: matchGym(m, GYMS, BRANDS, extra) }));
-    const truncated =
-      plan.source === 'daangn' && stored.length >= DAANGN_EMBEDDED_MEETUPS && stored.every((m) => m.startsAt >= now);
+    const truncated = stored.length >= plan.pageMeetups && stored.every((m) => m.startsAt >= now);
     // A truncated list shows the nearest meetups only; leave anything after the last one shown alone.
     const until = truncated ? new Date(Math.max(...stored.map((m) => m.startsAt.getTime()))) : undefined;
     await upsertGroup(db, parsed.group);
-    const { removed } = await syncGroupMeetups(db, plan.source, parsed.group.externalId, stored, now, until);
+    await upsertMeetups(db, parsed.group.externalId, stored, now);
+    vanished.push(...(await findVanished(db, plan.source, parsed.group.externalId, stored.map((m) => m.externalId), now, until)));
     stats.groupsOk++;
     stats.meetups += stored.length;
     stats.matched += stored.filter((m) => m.gymId).length;
-    stats.removed += removed;
     if (truncated) {
       stats.truncatedGroups++;
-      log(`[daangn] ${url} may have more upcoming meetups than the page shows`);
+      log(`[${plan.source}] ${url} may have more upcoming meetups than the page shows`);
     }
+  }
+
+  // Deleting waits until every page is read, so a source-wide problem can't wipe the week group by group.
+  if (futureBefore >= MIN_MEETUPS_TO_JUDGE && vanished.length > futureBefore * MAX_REMOVED_SHARE) {
+    stats.removalsBlocked = true;
+    log(`[${plan.source}] ${vanished.length} of ${futureBefore} upcoming meetups vanished at once; keeping them`);
+  } else {
+    await deleteMeetups(db, plan.source, vanished);
+    stats.removed = vanished.length;
   }
   log(`[${plan.source}] ${JSON.stringify(stats)}`);
   return stats;
 }
 
-/** A run counts as successful only if every source found groups and most searches and group pages loaded. */
+/**
+ * A run counts as successful only if every source found groups and meetups, most searches and group pages
+ * loaded, and the stored meetups didn't vanish en masse.
+ */
 export function runOk(stats: ScrapeStats[]): boolean {
   return stats.every(
-    (s) => s.groupsFound > 0 && s.groupsFailed / s.groupsFound < 0.5 && (s.searches === 0 || s.searchesFailed / s.searches < 0.5),
+    (s) =>
+      s.groupsFound > 0 && s.meetups > 0 && !s.removalsBlocked &&
+      s.groupsFailed / s.groupsFound < 0.5 && (s.searches === 0 || s.searchesFailed / s.searches < 0.5),
   );
 }
 
@@ -130,6 +158,7 @@ export async function runScrape(deps: Deps): Promise<ScrapeStats[]> {
     extraGroups: async () => [],
     groupId: (url) => new URL(url).pathname.slice(1),
     parseGroup: (html, url) => parseSomoimGroup(html, new URL(url).pathname.slice(1)),
+    pageMeetups: SOMOIM_PAGE_MEETUPS,
   };
   const daangn: SourcePlan = {
     source: 'daangn',
@@ -141,6 +170,7 @@ export async function runScrape(deps: Deps): Promise<ScrapeStats[]> {
     extraGroups: deps.daangnSitemapGroups,
     groupId: groupIdFromUrl,
     parseGroup: parseDaangnGroup,
+    pageMeetups: DAANGN_EMBEDDED_MEETUPS,
   };
   // Different hosts, so the two sources can run side by side; each host still sees one request at a time.
   const stats = await Promise.all([scrapeSource(somoim, deps, extra), scrapeSource(daangn, deps, extra)]);
@@ -170,6 +200,10 @@ async function main() {
   const db = await openDb(dry);
   await migrate(db);
   const startedAt = new Date();
+  if (process.argv.includes('--if-due') && !isDue(startedAt, await lastRunStarts(db))) {
+    console.log('already scraped for this time slot, skipping');
+    return;
+  }
   let stats: ScrapeStats[] = [];
   let ok = false;
   try {

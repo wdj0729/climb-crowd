@@ -1,9 +1,9 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DayDetail } from '@/components/DayDetail';
-import { DayTabs } from '@/components/DayTabs';
+import { DayTabs, weekdayName } from '@/components/DayTabs';
 import { GymPicker } from '@/components/GymPicker';
 import type { GymPoint } from '@/components/GymMap';
 import { SettingsPanel } from '@/components/SettingsPanel';
@@ -11,6 +11,7 @@ import { dayBuckets, type DayBucket } from '@/lib/crowd';
 import { GYMS } from '@/lib/gyms/seed';
 import { kstDateKey, kstMinutesOfDay } from '@/lib/time';
 import type { WeekResponse } from '@/lib/types';
+import { isAboveUsual, usualCrowd } from '@/lib/usual';
 import { useSettings } from '@/lib/useSettings';
 
 // Leaflet needs `window`, so the map only ever renders in the browser.
@@ -19,7 +20,22 @@ const GymMap = dynamic(() => import('@/components/GymMap'), {
   loading: () => <div className="h-full w-full animate-pulse rounded-2xl bg-black/5 dark:bg-white/10" />,
 });
 
+/** Coming back to the app after this long reloads the week, so yesterday isn't still called 오늘. */
+const REFRESH_MS = 10 * 60 * 1000;
+
 const gymById = new Map(GYMS.map((g) => [g.id, g]));
+
+/** Never a bare "0명" for a day without crews: that would read as an empty gym. */
+function totalLabel(total: number, bucket: DayBucket | undefined): string {
+  if (total > 0 || bucket?.inWindow.length) return `${total}명`;
+  return bucket?.outOfWindow.length ? '이 시간대 정모 없음' : '등록된 정모 없음';
+}
+
+function usualLabel(date: string, usual: number, total: number): string {
+  const day = `평소 ${weekdayName(date)}요일`;
+  if (Math.round(usual) === 0) return `${day}에는 정모가 거의 없어요`;
+  return `${day} 정모 평균 ${Math.round(usual)}명${isAboveUsual(total, usual) ? ' · 평소보다 많아요' : ''}`;
+}
 
 function scrapedLabel(iso: string | null): string {
   if (!iso) return '아직 수집 전';
@@ -55,15 +71,35 @@ export default function Home() {
   const [selectedGym, setSelectedGym] = useState<string | null>(null);
   const [view, setView] = useState<View>('home');
 
+  const loadedAt = useRef(0);
+
   useEffect(() => {
-    fetch('/api/week')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(setWeek)
-      .catch(() => setError(true));
+    const load = () => {
+      loadedAt.current = Date.now();
+      fetch('/api/week')
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((w: WeekResponse) => {
+          setWeek(w);
+          setError(false);
+        })
+        .catch(() => {
+          loadedAt.current = 0; // try again the next time the app is opened
+          setError(true);
+        });
+    };
+    load();
+    // An installed app is resumed rather than reloaded, sometimes days later.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > REFRESH_MS) load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     // The phone's back gesture/button pops our history entry; show whatever screen it belongs to.
     const onPop = (e: PopStateEvent) => setView((e.state as { view?: View } | null)?.view ?? 'home');
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('popstate', onPop);
+    };
   }, []);
 
   function open(next: View) {
@@ -81,7 +117,8 @@ export default function Home() {
     update({ ...settings, favorites });
   }
 
-  const date = day ?? week?.days[0] ?? null;
+  // A picked day can drop out of the week when the data is reloaded on a later date.
+  const date = (day && week?.days.includes(day) ? day : week?.days[0]) ?? null;
 
   // Favourites always show on the map; other gyms appear on days a crew meets there.
   const buckets = useMemo(() => {
@@ -101,6 +138,8 @@ export default function Home() {
 
   const selectedPoint = points.find((p) => p.id === selectedGym) ?? null;
   const selectedBucket = selectedGym ? buckets.get(selectedGym)?.find((b) => b.date === date) : undefined;
+
+  const usual = selectedGym && date ? usualCrowd(week?.usual, selectedGym, date, settings) : null;
 
   if (view === 'gyms') {
     return (
@@ -125,7 +164,8 @@ export default function Home() {
       <header className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold">이번 주 암장 혼잡도</h1>
-          <p className="text-xs opacity-60">평일 {settings.weekdayStart} · 주말 {settings.weekendStart} 이후 정모 인원</p>
+          <p className="text-xs opacity-60">소모임·당근 크루 정모 예보예요. 개인 이용객은 빠져 있어요.</p>
+          <p className="text-xs opacity-60">평일 {settings.weekdayStart} · 주말·공휴일 {settings.weekendStart} 이후 정모 인원</p>
           <p className={`text-xs ${error ? 'text-[#e4572e]' : 'opacity-60'}`}>
             {error ? '데이터를 불러오지 못했어요. 잠시 후 다시 열어 주세요.' : week ? scrapedLabel(week.lastScrapeAt) : '불러오는 중…'}
           </p>
@@ -166,7 +206,7 @@ export default function Home() {
               <h2 className="font-semibold">{selectedPoint.name}</h2>
               <div className="flex shrink-0 items-center gap-2">
                 <span className={`text-sm tabular-nums ${selectedPoint.total >= settings.busyThreshold ? 'font-bold text-[#e4572e]' : 'opacity-70'}`}>
-                  {selectedPoint.total}명
+                  {totalLabel(selectedPoint.total, selectedBucket)}
                 </span>
                 <button
                   type="button"
@@ -182,6 +222,7 @@ export default function Home() {
                 </button>
               </div>
             </header>
+            {usual != null && date && <p className="mt-1 text-xs opacity-70">{usualLabel(date, usual, selectedPoint.total)}</p>}
             {selectedBucket && <DayDetail bucket={selectedBucket} />}
           </section>
         )}

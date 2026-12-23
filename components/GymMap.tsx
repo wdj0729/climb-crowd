@@ -25,7 +25,8 @@ function icon(p: GymPoint, busyThreshold: number, selected: boolean): L.DivIcon 
   el.dataset.level = level(p.total, busyThreshold);
   el.dataset.favorite = String(p.favorite);
   el.dataset.selected = String(selected);
-  el.textContent = String(p.total);
+  // "0" would read as an empty gym; all we know is that no crew signed up.
+  el.textContent = p.total > 0 ? String(p.total) : '–';
   return L.divIcon({ html: el, className: '', iconSize: [34, 34], iconAnchor: [17, 17] });
 }
 
@@ -70,7 +71,7 @@ export default function GymMap(props: {
       const selected = p.id === props.selectedId;
       L.marker([p.lat, p.lon], {
         icon: icon(p, props.busyThreshold, selected),
-        title: `${p.name} ${p.total}명`,
+        title: p.total > 0 ? `${p.name} ${p.total}명` : `${p.name} 정모 인원 없음`,
         zIndexOffset: selected ? 10000 : p.total * 10,
       })
         .on('click', () => onSelect.current(p.id))

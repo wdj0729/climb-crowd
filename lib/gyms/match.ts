@@ -13,7 +13,15 @@ export function normalize(s: string): string {
 interface Candidate {
   text: string;
   gymId: string;
+  /** The text names no branch, so it also fits the same gym's branches outside Seoul. */
+  anyBranch: boolean;
 }
+
+// Cities outside Seoul that a branch may be named after (클라임투게더 수원점). 시흥 is left out: 금천구 has a 시흥동.
+const OUTSIDE_SEOUL =
+  '수원|인천|부천|성남|분당|판교|용인|수지|기흥|고양|일산|안양|평촌|안산|화성|동탄|평택|의정부|양주|남양주|구리|하남|미사|김포|파주|광명|군포|산본|의왕|오산|이천|부산|대구|대전|광주|울산|세종|춘천|원주|강릉|천안|아산|청주|전주|포항|창원|제주';
+const STARTS_OUTSIDE = new RegExp(`^(${OUTSIDE_SEOUL})`);
+const ENDS_OUTSIDE = new RegExp(`(${OUTSIDE_SEOUL})$`);
 
 interface Index {
   /** Brand+branch combinations and gym names. */
@@ -35,17 +43,18 @@ function buildIndex(gyms: Gym[], brands: Brand[]): Index {
   const soloBrand: Candidate[] = [];
   const place: Candidate[] = [];
   for (const g of gyms) {
-    for (const alias of g.placeAliases) place.push({ text: normalize(alias), gymId: g.id });
+    const anyBranch = !g.branch && !g.name.endsWith('점');
+    for (const alias of g.placeAliases) place.push({ text: normalize(alias), gymId: g.id, anyBranch });
     const brand = g.brandId ? brandById.get(g.brandId) : undefined;
     const brandAliases = brand ? brand.aliases.map(normalize) : [];
-    for (const alias of g.extraAliases) primary.push({ text: normalize(alias), gymId: g.id });
+    for (const alias of g.extraAliases) primary.push({ text: normalize(alias), gymId: g.id, anyBranch });
     for (const branch of g.branchAliases.map(normalize)) {
       for (const b of brandAliases) {
-        primary.push({ text: b + branch, gymId: g.id }, { text: branch + b, gymId: g.id });
+        primary.push({ text: b + branch, gymId: g.id, anyBranch: false }, { text: branch + b, gymId: g.id, anyBranch: false });
       }
     }
     if (brand && branchCount.get(brand.id) === 1) {
-      for (const b of brandAliases) soloBrand.push({ text: b, gymId: g.id });
+      for (const b of brandAliases) soloBrand.push({ text: b, gymId: g.id, anyBranch: true });
     }
   }
   const longestFirst = (a: Candidate, b: Candidate) => b.text.length - a.text.length;
@@ -73,10 +82,16 @@ function nearestGym(lat: number, lon: number, gyms: Gym[]): string | null {
   return best?.id ?? null;
 }
 
+function mentions(text: string, c: Candidate): boolean {
+  const at = text.indexOf(c.text);
+  if (at < 0) return false;
+  return !c.anyBranch || !(STARTS_OUTSIDE.test(text.slice(at + c.text.length)) || ENDS_OUTSIDE.test(text.slice(0, at)));
+}
+
 function findIn(texts: string[], candidates: Candidate[]): string | null {
   for (const t of texts) {
     // Candidates are sorted longest first, so the first hit is the most specific.
-    const hit = candidates.find((c) => t.includes(c.text));
+    const hit = candidates.find((c) => mentions(t, c));
     if (hit) return hit.gymId;
   }
   return null;
