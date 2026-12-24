@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from 'next';
+// Split by character range, so phones download only the pieces a page uses.
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './globals.css';
 
 export const metadata: Metadata = {
