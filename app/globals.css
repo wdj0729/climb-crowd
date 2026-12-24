@@ -29,7 +29,12 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+}
+
+/* Leaflet sets Helvetica on the map and its CSS loads later, so this needs the extra `body`. */
+body .leaflet-container {
+  font-family: inherit;
 }
 
 .gym-pin {
