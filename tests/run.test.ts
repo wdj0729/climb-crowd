@@ -66,7 +66,7 @@ describe('runScrape', () => {
     expect([...counts.values()].every((n) => n === 1)).toBe(true);
     expect(somoim.calls).toContain(`https://www.somoim.co.kr/${CLIMB}`);
     expect(daangn.calls).toContain(DAANGN_GROUP);
-    expect(somoim.calls.filter((c) => c.includes('/groups/search/'))).toHaveLength(SOMOIM_KEYWORDS.length);
+    expect(somoim.calls.filter((c) => c.includes('/groups/search?'))).toHaveLength(SOMOIM_KEYWORDS.length);
   });
 
   it('searches daangn in Seoul first, then in Gyeonggi', async () => {
