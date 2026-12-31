@@ -14,7 +14,7 @@ export const SOMOIM_PAGE_MEETUPS = 4;
 export const SOMOIM_KEYWORDS = ['클라이밍', '클라이밍크루', '실내클라이밍', '볼더'];
 
 export function somoimSearchUrl(keyword: string): string {
-  return `${BASE}/groups/search/${encodeURIComponent('서울특별시')}/${encodeURIComponent('마포구')}/${encodeURIComponent(keyword)}`;
+  return `${BASE}/groups/search?loc1n=${encodeURIComponent('서울특별시')}&loc2n=${encodeURIComponent('마포구')}&keyword=${encodeURIComponent(keyword)}`;
 }
 
 // The keyword searches put groups near the visitor first and stop at 50, so from GitHub's servers they miss many

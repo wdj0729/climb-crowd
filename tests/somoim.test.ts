@@ -6,7 +6,7 @@ const CLIMB_ID = '01bc91bf-acf3-46ff-a23d-f394c572d6341';
 
 describe('somoim search', () => {
   it('builds a keyword search url (the district part is ignored by Somoim, so one fixed district is used)', () => {
-    expect(decodeURI(somoimSearchUrl('클라이밍'))).toBe('https://www.somoim.co.kr/groups/search/서울특별시/마포구/클라이밍');
+    expect(decodeURI(somoimSearchUrl('클라이밍'))).toBe('https://www.somoim.co.kr/groups/search?loc1n=서울특별시&loc2n=마포구&keyword=클라이밍');
     expect(SOMOIM_KEYWORDS).toEqual(['클라이밍', '클라이밍크루', '실내클라이밍', '볼더']);
   });
 
